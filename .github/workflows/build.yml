@@ -35,10 +35,12 @@ jobs:
 
       - name: Report Fabric build
         if: always()
-        run: python3 tools/ci/annotate.py "Fabric build: ${{ steps.fabric.outcome }}" fabric-build.log ${{ steps.fabric.outcome == 'success' && 'notice' || 'error' }}
+        run: |
+          python3 tools/ci/annotate.py "Fabric build: ${{ steps.fabric.outcome }}" fabric-build.log ${{ steps.fabric.outcome == 'success' && 'notice' || 'error' }}
       - name: Report NeoForge build
         if: always()
-        run: python3 tools/ci/annotate.py "NeoForge build: ${{ steps.neoforge.outcome }}" neoforge-build.log ${{ steps.neoforge.outcome == 'success' && 'notice' || 'error' }}
+        run: |
+          python3 tools/ci/annotate.py "NeoForge build: ${{ steps.neoforge.outcome }}" neoforge-build.log ${{ steps.neoforge.outcome == 'success' && 'notice' || 'error' }}
       - name: Report hooked game methods
         if: always()
         run: |
