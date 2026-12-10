@@ -4,9 +4,18 @@ pluginManagement {
 			name = 'Fabric'
 			url = 'https://maven.fabricmc.net/'
 		}
+		maven {
+			name = 'NeoForged'
+			url = 'https://maven.neoforged.net/releases/'
+		}
 		mavenCentral()
 		gradlePluginPortal()
 	}
 }
 
 rootProject.name = 'SpriteStream'
+
+// common/ holds the code both loaders share; it is compiled into each loader's jar, so a Fabric-only or
+// NeoForge-only call in it fails the other loader's build.
+include 'fabric'
+include 'neoforge'

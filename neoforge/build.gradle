@@ -1,0 +1,97 @@
+plugins {
+	id 'net.neoforged.moddev' version "${moddev_version}"
+}
+
+base {
+	archivesName = "${rootProject.archives_base_name}-neoforge"
+}
+
+def common = rootProject.file("common/src")
+
+sourceSets {
+	main {
+		java.srcDir("${common}/main/java")
+		resources.srcDir("${common}/main/resources")
+	}
+}
+
+repositories {
+	mavenCentral()
+	maven {
+		name = "NeoForged"
+		url = "https://maven.neoforged.net/releases/"
+	}
+	maven {
+		name = "CaffeineMC"
+		url = "https://maven.caffeinemc.net/releases"
+	}
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = "Modrinth"
+				url = "https://api.modrinth.com/maven"
+			}
+		}
+		filter {
+			includeGroup "maven.modrinth"
+		}
+	}
+}
+
+neoForge {
+	version = rootProject.neoforge_version
+
+	runs {
+		client {
+			client()
+			if (project.hasProperty("testWorld")) {
+				programArguments.addAll("--quickPlaySingleplayer", project.property("testWorld").toString(), "--width", "1920", "--height", "1080")
+				systemProperty "spritestream.test", "true"
+			}
+			if (project.hasProperty("ssDebug")) {
+				systemProperty "spritestream.debug", project.property("ssDebug").toString()
+			}
+			// gradlew :neoforge:runClient -PsmokeTest opens the game, checks every hook loads, then closes it (used by CI)
+			if (project.hasProperty("smokeTest")) {
+				systemProperty "spritestream.smokeTest", "true"
+			}
+			if (project.hasProperty("baseline")) {
+				systemProperty "spritestream.disabled", "true"
+			}
+		}
+	}
+
+	mods {
+		spritestream {
+			sourceSet sourceSets.main
+		}
+	}
+}
+
+dependencies {
+	// Sodium owns terrain rendering; we patch its shaders and bind our resources. Never bundled.
+	implementation("net.caffeinemc:sodium-neoforge-mod:${rootProject.sodium_version}") { transitive = false }
+	// The shared Iris hooks are compiled against Iris for Fabric; Iris has no NeoForge build for 26.4 yet, and
+	// the hooks are only switched on when a supported Iris is installed.
+	compileOnly("maven.modrinth:iris:${rootProject.iris_version}") { transitive = false }
+}
+
+processResources {
+	def version = project.version
+	inputs.property "version", version
+
+	filesMatching("META-INF/neoforge.mods.toml") {
+		expand "version": version
+	}
+}
+
+java {
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+jar {
+	from(rootProject.files("COPYING", "COPYING.LESSER")) {
+		rename { "${it}_${rootProject.archives_base_name}" }
+	}
+}
