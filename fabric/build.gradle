@@ -49,6 +49,14 @@ repositories {
 	}
 }
 
+// The loader plugin adds Maven Central ahead of the repositories above. Move it to the end, so the mirror is
+// asked first and Central's "too many requests" answers on GitHub's machines can't fail the build.
+def central = repositories.findAll {
+	it instanceof MavenArtifactRepository && it.url.toString().startsWith("https://repo.maven.apache.org/")
+}
+repositories.removeAll(central)
+central.each { repositories.add(it) }
+
 configurations {
 	// The Iris jar, read straight from disk by the Iris tests (never on the game's classpath unless -Piris).
 	irisJar
