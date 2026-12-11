@@ -1,6 +1,7 @@
 package dev.spritestream;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import dev.spritestream.platform.Platform;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
@@ -72,7 +73,7 @@ public final class BaseAtlasLoader {
 	/** Loader for the block atlas: shrinks to the base resolution and records sources for streaming. */
 	public static SpriteResourceLoader createForBlocks(final Set<MetadataSectionType<?>> additionalMetadataSections) {
 		SpriteResourceLoader vanilla = SpriteResourceLoader.create(additionalMetadataSections);
-		return (spriteLocation, resource) -> {
+		return Platform.get().spriteLoader((spriteLocation, resource) -> {
 			if (!activeForCurrentLoad) {
 				return vanilla.loadSprite(spriteLocation, resource);
 			}
@@ -91,7 +92,7 @@ public final class BaseAtlasLoader {
 					: vanilla.loadSprite(spriteLocation, resource);
 			}
 			return load(spriteLocation, resource, additionalMetadataSections, vanilla, SpriteStreamMod.config.baseResolution, true);
-		};
+		});
 	}
 
 	/**
@@ -137,7 +138,9 @@ public final class BaseAtlasLoader {
 	 */
 	public static SpriteResourceLoader createCapped(final Set<MetadataSectionType<?>> additionalMetadataSections, final int cap) {
 		SpriteResourceLoader vanilla = SpriteResourceLoader.create(additionalMetadataSections);
-		return (spriteLocation, resource) -> load(spriteLocation, resource, additionalMetadataSections, vanilla, cap, false);
+		return Platform.get().spriteLoader(
+			(spriteLocation, resource) -> load(spriteLocation, resource, additionalMetadataSections, vanilla, cap, false)
+		);
 	}
 
 	private static SpriteContents load(

@@ -3,6 +3,7 @@ package dev.spritestream.fabric;
 import dev.spritestream.platform.Platform;
 import java.nio.file.Path;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.renderer.texture.atlas.SpriteResourceLoader;
 import org.jspecify.annotations.Nullable;
 
 /** Fabric Loader's view of the installed mods. Loaded by name from {@link Platform#get()}. */
@@ -27,6 +28,11 @@ public final class FabricPlatform implements Platform {
 	@Override
 	public Path configDir() {
 		return FabricLoader.getInstance().getConfigDir();
+	}
+
+	@Override
+	public SpriteResourceLoader spriteLoader(final SpriteLoad load) {
+		return load::load;
 	}
 
 	@Override

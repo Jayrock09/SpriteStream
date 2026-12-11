@@ -1,6 +1,10 @@
 package dev.spritestream.platform;
 
 import java.nio.file.Path;
+import net.minecraft.client.renderer.texture.SpriteContents;
+import net.minecraft.client.renderer.texture.atlas.SpriteResourceLoader;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.Resource;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -18,6 +22,18 @@ public interface Platform {
 
 	/** Where config files go. */
 	Path configDir();
+
+	/**
+	 * Wraps a sprite loading function as a {@link SpriteResourceLoader}. NeoForge changes that interface's single
+	 * method, so each loader builds the wrapper itself.
+	 */
+	SpriteResourceLoader spriteLoader(SpriteLoad load);
+
+	/** Loads one sprite, the way vanilla's {@code SpriteResourceLoader} does; null means "use the missing texture". */
+	@FunctionalInterface
+	interface SpriteLoad {
+		@Nullable SpriteContents load(Identifier spriteLocation, Resource resource);
+	}
 
 	/** The loader in use. Picked by looking for each loader's own classes, so it works before mods load. */
 	static Platform get() {
@@ -75,6 +91,11 @@ public interface Platform {
 		@Override
 		public Path configDir() {
 			return Path.of("config");
+		}
+
+		@Override
+		public SpriteResourceLoader spriteLoader(final SpriteLoad load) {
+			throw new UnsupportedOperationException("sprite loading needs a mod loader");
 		}
 	}
 }

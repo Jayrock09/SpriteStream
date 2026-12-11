@@ -120,18 +120,12 @@ class IrisTransformTest {
 		}
 		Thread thread = Thread.currentThread();
 		ClassLoader previousContext = thread.getContextClassLoader();
-		try (URLClassLoader loader = isolatedIris(Path.of(jar))) {
+		try {
+			// One isolated Iris for the whole class: Iris registers a vanilla key mapping category when it first
+			// loads, and a second copy of Iris would try to register it again.
+			URLClassLoader loader = sharedIris(Path.of(jar));
 			// Iris looks up its platform helpers through the context class loader.
 			thread.setContextClassLoader(loader);
-			Class<?> iris = loader.loadClass("net.irisshaders.iris.Iris");
-			Class<?> configClass = loader.loadClass("net.irisshaders.iris.config.IrisConfig");
-			Path tmp = Files.createTempDirectory("iris-config");
-			Object config = configClass.getConstructor(Path.class, Path.class)
-				.newInstance(tmp.resolve("iris.properties"), tmp.resolve("excluded.json"));
-			Field field = iris.getDeclaredField("irisConfig");
-			field.setAccessible(true);
-			field.set(null, config);
-
 			Class<?> alphaTest = loader.loadClass("net.irisshaders.iris.gl.blending.AlphaTest");
 			Object alwaysPass = alphaTest.getField("ALWAYS").get(null);
 			Class<?> patcher = loader.loadClass("net.irisshaders.iris.pipeline.transform.TransformPatcher");
@@ -140,7 +134,8 @@ class IrisTransformTest {
 				it.unimi.dsi.fastutil.objects.Object2ObjectMap.class, java.util.Set.class, boolean.class, boolean.class
 			);
 			Map<?, ?> result = (Map<?, ?>) patchSodium.invoke(
-				null, "gbuffers_terrain", VERTEX, null, null, null, FRAGMENT, alwaysPass,
+				// Iris caches transforms by source, so each depth convention gets a source of its own.
+				null, "gbuffers_terrain", VERTEX, null, null, null, FRAGMENT + "\n// depth zero-to-one: " + vulkanDepth + "\n", alwaysPass,
 				new it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap<>(), Collections.emptySet(), false, false
 			);
 			for (Map.Entry<?, ?> entry : result.entrySet()) {
@@ -154,6 +149,33 @@ class IrisTransformTest {
 			deviceField.set(null, null);
 			launcherField.set(null, previousLauncher);
 		}
+	}
+
+	private static @org.jspecify.annotations.Nullable URLClassLoader sharedIris;
+
+	/** The isolated Iris shared by every test here, with its config pointed at a temporary directory. */
+	private static synchronized URLClassLoader sharedIris(final Path jar) throws Exception {
+		if (sharedIris != null) {
+			return sharedIris;
+		}
+		URLClassLoader loader = isolatedIris(jar);
+		Thread thread = Thread.currentThread();
+		ClassLoader previousContext = thread.getContextClassLoader();
+		thread.setContextClassLoader(loader);
+		try {
+			Class<?> iris = loader.loadClass("net.irisshaders.iris.Iris");
+			Class<?> configClass = loader.loadClass("net.irisshaders.iris.config.IrisConfig");
+			Path tmp = Files.createTempDirectory("iris-config");
+			Object config = configClass.getConstructor(Path.class, Path.class)
+				.newInstance(tmp.resolve("iris.properties"), tmp.resolve("excluded.json"));
+			Field field = iris.getDeclaredField("irisConfig");
+			field.setAccessible(true);
+			field.set(null, config);
+		} finally {
+			thread.setContextClassLoader(previousContext);
+		}
+		sharedIris = loader;
+		return loader;
 	}
 
 	/** Iris's transform cache only asks the device for its depth range; nothing else is used. */
