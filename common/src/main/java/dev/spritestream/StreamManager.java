@@ -279,7 +279,9 @@ public final class StreamManager {
 				"spritestream id map", GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, GpuFormat.RGBA8_UNORM, mapW, mapH, 1, 1
 			);
 			this.idMapView = device.createTextureView(this.idMapTexture);
-			device.createCommandEncoder().writeToTexture(this.idMapTexture, map);
+			device.createCommandEncoder().writeToTexture(
+				this.idMapTexture, MemoryUtil.memByteBuffer(map.getPointer(), mapW * mapH * 4), 0, 0, 0, 0, mapW, mapH
+			);
 		}
 		if (cell < 4) {
 			SpriteStreamMod.LOGGER.warn("[SpriteStream] Atlas sprites are not aligned to 4 texels; id map uses {}-texel cells", cell);
@@ -352,8 +354,11 @@ public final class StreamManager {
 			"spritestream dummy", GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING, GpuFormat.RGBA8_UNORM, 1, 1, 1, 1
 		);
 		this.dummyView = device.createTextureView(this.dummyTexture);
-		try (NativeImage zero = new NativeImage(1, 1, true)) {
-			device.createCommandEncoder().writeToTexture(this.dummyTexture, zero);
+		ByteBuffer zero = MemoryUtil.memCalloc(4);
+		try {
+			device.createCommandEncoder().writeToTexture(this.dummyTexture, zero, 0, 0, 0, 0, 1, 1);
+		} finally {
+			MemoryUtil.memFree(zero);
 		}
 		int anisotropy = SpriteStreamMod.DEBUG.contains("aniso1") ? 1 : Math.max(1, Math.min(16, device.getDeviceInfo().limits().maxAnisotropy()));
 		this.poolSampler = device.createSampler(

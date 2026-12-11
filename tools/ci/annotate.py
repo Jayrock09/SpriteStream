@@ -27,9 +27,9 @@ def main():
     picked = []
     for i, line in enumerate(lines):
         if interesting.search(line):
-            picked.extend(lines[i:i + 3] if "error:" in line else [line])
+            picked.extend(lines[i:i + 10] if "error:" in line else [line])
     body = "\n".join(dict.fromkeys(picked)) if picked else ""
-    tail = "\n".join(lines[-80:])
+    tail = "\n".join(lines[-80:]) if not picked else "\n".join(l for l in lines[-80:] if not l.lstrip().startswith("at "))
     text = (body + "\n----- end of log -----\n" + tail).strip()
     chunks = [text[i:i + CHUNK] for i in range(0, len(text), CHUNK)]
     if len(chunks) > MAX_ANNOTATIONS:
