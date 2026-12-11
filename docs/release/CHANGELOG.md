@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.0-beta.1+26.4 (not released)
+
+### Minecraft 26.4 and NeoForge
+- Ported to Minecraft 26.4, Sodium 0.9.4 and Iris 1.12.
+- New NeoForge build. Shader packs are Fabric only for now, because Iris has no NeoForge build for 26.4.
+- Iris 1.11 support removed: it was made for 26.3 and doesn't run on 26.4.
+
+### Fixes
+- A texture that failed to decode leaked the memory of the levels already decoded.
+- A config file that couldn't be read (a typo in the JSON, for example) was overwritten with the defaults. It is
+  now left alone and the defaults are used for that session.
+
 ## 0.1.0-beta.1+26.3 — first public beta
 
 First release.

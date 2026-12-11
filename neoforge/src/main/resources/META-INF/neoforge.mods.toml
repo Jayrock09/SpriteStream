@@ -1,0 +1,46 @@
+modLoader = "javafml"
+loaderVersion = "[4,)"
+license = "LGPL-3.0-only"
+issueTrackerURL = "https://github.com/Jayrock09/SpriteStream/issues"
+
+[[mods]]
+modId = "spritestream"
+version = "${version}"
+displayName = "SpriteStream"
+authors = "Jayrock09"
+displayURL = "https://github.com/Jayrock09/SpriteStream"
+logoFile = "assets/spritestream/icon.png"
+description = '''
+Run huge texture packs (up to 2048x, including LabPBR/POM packs) inside a fixed VRAM budget. Block textures are kept at a small base resolution; the ones covering pixels on screen are streamed in at the resolution those pixels need.
+'''
+
+[[mixins]]
+config = "spritestream.mixins.json"
+
+[[dependencies.spritestream]]
+modId = "neoforge"
+type = "required"
+versionRange = "[26.4.0.0-beta,)"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.spritestream]]
+modId = "minecraft"
+type = "required"
+versionRange = "[26.4,26.5)"
+ordering = "NONE"
+side = "CLIENT"
+
+[[dependencies.spritestream]]
+modId = "sodium"
+type = "required"
+versionRange = "[0.9.4,0.10.0-)"
+ordering = "AFTER"
+side = "CLIENT"
+
+[[dependencies.spritestream]]
+modId = "iris"
+type = "optional"
+versionRange = "[1.12.0-,)"
+ordering = "AFTER"
+side = "CLIENT"

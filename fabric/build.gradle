@@ -1,0 +1,158 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+base {
+	archivesName = "${rootProject.archives_base_name}-fabric"
+}
+
+def common = rootProject.file("common/src")
+
+sourceSets {
+	main {
+		java.srcDir("${common}/main/java")
+		resources.srcDir("${common}/main/resources")
+	}
+	test {
+		java.srcDir("${common}/test/java")
+	}
+}
+
+repositories {
+	// Google's mirror of Maven Central, tried before Central: GitHub's build machines often get "too many requests" from Central.
+	maven {
+		name = "Maven Central mirror"
+		url = "https://maven-central.storage-download.googleapis.com/maven2/"
+	}
+	mavenCentral()
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = "CaffeineMC"
+				url = "https://maven.caffeinemc.net/releases"
+			}
+		}
+		filter {
+			includeGroup "net.caffeinemc"
+		}
+	}
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = "Modrinth"
+				url = "https://api.modrinth.com/maven"
+			}
+		}
+		filter {
+			includeGroup "maven.modrinth"
+		}
+	}
+}
+
+// The loader plugin adds Maven Central ahead of the repositories above. Move it to the end, so the mirror is
+// asked first and Central's "too many requests" answers on GitHub's machines can't fail the build.
+def central = repositories.findAll {
+	it instanceof MavenArtifactRepository && it.url.toString().startsWith("https://repo.maven.apache.org/")
+}
+repositories.removeAll(central)
+central.each { repositories.add(it) }
+
+configurations {
+	// The Iris jar, read straight from disk by the Iris tests (never on the game's classpath unless -Piris).
+	irisJar
+}
+
+loom {
+	runs {
+		client {
+			// gradlew :fabric:runClient -PtestWorld="Optimum Realism Test Map" jumps straight into a world in run/saves
+			if (project.hasProperty("testWorld")) {
+				programArgs "--quickPlaySingleplayer", project.property("testWorld").toString(), "--width", "1920", "--height", "1080"
+				vmArg "-Dspritestream.test=true"
+			}
+			// gradlew :fabric:runClient -Pbench=<label> runs the benchmark (see Benchmark, tools/bench.sh) in run/saves/SS Bench
+			if (project.hasProperty("bench")) {
+				// Jayden plays at 2560x1440; -PbenchSize=1920x1080 for a smaller window
+				def size = (project.findProperty("benchSize") ?: "2560x1440").toString().split("x")
+				programArgs "--quickPlaySingleplayer", "SS Bench", "--width", size[0], "--height", size[1]
+				vmArg "-Dspritestream.bench=" + project.property("bench")
+				vmArg "-Xmx4096m"
+				for (String key : ["benchSpots", "benchMeasure", "benchScenes", "benchWarmup"]) {
+					if (project.hasProperty(key)) {
+						vmArg "-Dspritestream.${key}=" + project.property(key)
+					}
+				}
+			}
+			// gradlew :fabric:runClient -PssDebug=aniso1,coloronly turns on debug switches (see SpriteStreamMod.DEBUG)
+			if (project.hasProperty("ssDebug")) {
+				vmArg "-Dspritestream.debug=" + project.property("ssDebug")
+			}
+			// gradlew :fabric:runClient -PsmokeTest opens the game, checks every hook loads, then closes it (used by CI)
+			if (project.hasProperty("smokeTest")) {
+				vmArg "-Dspritestream.smokeTest=true"
+			}
+			// gradlew :fabric:runClient -Pbaseline measures the game without SpriteStream touching any atlas
+			if (project.hasProperty("baseline")) {
+				vmArg "-Dspritestream.disabled=true"
+			}
+		}
+	}
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${rootProject.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${rootProject.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${rootProject.fabric_api_version}"
+
+	// Sodium owns terrain rendering; we patch its shaders and bind our resources.
+	implementation("net.caffeinemc:sodium-fabric:${rootProject.sodium_version}") { transitive = false }
+
+	// Iris shader-pack support. Compiled against, never bundled.
+	compileOnly("maven.modrinth:iris:${rootProject.iris_version}") { transitive = false }
+	irisJar("maven.modrinth:iris:${rootProject.iris_version}") { transitive = false }
+	// gradlew :fabric:runClient -Piris adds Iris so shader-pack (PBR/POM) streaming can be tested.
+	if (project.hasProperty("iris")) {
+		runtimeOnly("maven.modrinth:iris:${rootProject.iris_version}") { transitive = false }
+	}
+	// -PextraRuntime=<jar>[;<jar>] adds mods to the dev client (Mod Menu, Continuity, ...)
+	if (project.hasProperty("extraRuntime")) {
+		runtimeOnly files(project.property("extraRuntime").toString().split(";"))
+	}
+
+	// Unit tests for the pure logic (CTM parsing, pool math, config, shader text patching).
+	testImplementation platform("org.junit:junit-bom:${rootProject.junit_version}")
+	testImplementation "org.junit.jupiter:junit-jupiter"
+	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
+}
+
+test {
+	useJUnitPlatform()
+	// IrisHookCheckTest and IrisTransformTest read the Iris jar directly.
+	systemProperty "spritestream.iris112Jar", configurations.irisJar.singleFile.absolutePath
+	systemProperty "spritestream.testTmp", layout.buildDirectory.dir("tmp/iris-nested").get().asFile.absolutePath
+	testLogging {
+		events "failed"
+		exceptionFormat "full"
+	}
+}
+
+processResources {
+	def version = project.version
+	inputs.property "version", version
+
+	filesMatching("fabric.mod.json") {
+		expand "version": version
+	}
+}
+
+java {
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+jar {
+	// LGPL: ship the license texts with the binary.
+	from(rootProject.files("COPYING", "COPYING.LESSER")) {
+		rename { "${it}_${rootProject.archives_base_name}" }
+	}
+}
