@@ -10,8 +10,10 @@ for cls in \
 	net.minecraft.client.renderer.ShaderManager\$Configs \
 	net.minecraft.client.renderer.texture.SpriteLoader \
 	net.minecraft.client.renderer.texture.TextureAtlas \
-	net.minecraft.client.renderer.texture.SpriteResourceLoader \
+	net.minecraft.client.renderer.texture.atlas.SpriteResourceLoader \
 	net.minecraft.client.Screenshot; do
 	echo "== $cls"
 	javap -cp "$jar" -p "$cls" 2>&1 | grep -E 'update|getShader|loadAndStitch|create|upload|grab|takeScreenshot|class ' | head -n 25
 done
+echo "== SpriteLoader.loadAndStitch calls"
+javap -cp "$jar" -p -c net.minecraft.client.renderer.texture.SpriteLoader 2>&1 | grep -E 'SpriteResourceLoader|location' | head -n 10

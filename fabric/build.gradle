@@ -20,9 +20,16 @@ sourceSets {
 
 repositories {
 	mavenCentral()
-	maven {
-		name = "CaffeineMC"
-		url = "https://maven.caffeinemc.net/releases"
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = "CaffeineMC"
+				url = "https://maven.caffeinemc.net/releases"
+			}
+		}
+		filter {
+			includeGroup "net.caffeinemc"
+		}
 	}
 	exclusiveContent {
 		forRepository {
