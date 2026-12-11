@@ -728,7 +728,8 @@ public final class StreamManager {
 			for (int plane = 0; plane < page.planeCount; plane++) {
 				String file = base + "_p" + plane + ".png";
 				com.mojang.renderpearl.api.buffers.GpuBuffer buffer = RenderSystem.getDevice().createBuffer(() -> "spritestream dump", 9, (long) w * h * 4L);
-				encoder.copyTextureToBuffer(page.textures[plane], buffer, 0L, () -> {
+				encoder.copyTextureToBuffer(page.textures[plane], buffer, 0L, 0, PoolPage.x(s.residentBlock), PoolPage.y(s.residentBlock), w, h);
+				RenderSystem.queueFencedTask(() -> {
 					try (com.mojang.renderpearl.api.buffers.GpuBufferSlice.MappedView read = buffer.map(true, false);
 						NativeImage image = new NativeImage(w, h, false)) {
 						for (int y = 0; y < h; y++) {
@@ -741,7 +742,7 @@ public final class StreamManager {
 						SpriteStreamMod.LOGGER.warn("[SpriteStream] Dump of {} failed", file, e);
 					}
 					buffer.close();
-				}, 0, PoolPage.x(s.residentBlock), PoolPage.y(s.residentBlock), w, h);
+				});
 			}
 		}
 	}

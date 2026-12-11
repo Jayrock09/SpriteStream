@@ -13,11 +13,12 @@ show() {
 }
 show net.minecraft.client.renderer.texture.atlas.SpriteResourceLoader
 show com.mojang.renderpearl.api.commands.CommandEncoder 'write|copy|Texture|Buffer|submit|fence|Fence|interface'
-show com.mojang.renderpearl.api.buffers.GpuBuffer 'map|class|interface|USAGE'
-show com.mojang.renderpearl.api.device.GpuDevice 'create|interface'
-show com.mojang.blaze3d.systems.RenderSystem 'Device|device|Sampler|Thread|static'
-show com.mojang.renderpearl.api.device.DeviceInfo '.'
-echo "== Screenshot.takeScreenshot body"
-javap -cp "$cp" -p -c net.minecraft.client.Screenshot 2>&1 | grep -E 'invoke|Method|static void' | head -n 40
 echo "== SpriteLoader.loadAndStitch calls"
 javap -cp "$cp" -p -c net.minecraft.client.renderer.texture.SpriteLoader 2>&1 | grep -E 'SpriteResourceLoader|location' | head -n 10
+echo "== SpriteResourceLoader in every Minecraft jar (vanilla and NeoForge-patched)"
+for jar in $(find "$HOME/.gradle" ./neoforge/build ./.gradle -name '*.jar' -size +10M 2>/dev/null | grep -v sources); do
+	if unzip -l "$jar" 2>/dev/null | grep -q 'net/minecraft/client/renderer/texture/atlas/SpriteResourceLoader.class'; then
+		echo "-- $jar"
+		javap -cp "$jar" -p net.minecraft.client.renderer.texture.atlas.SpriteResourceLoader 2>&1 | head -n 12
+	fi
+done
