@@ -19,6 +19,11 @@ sourceSets {
 }
 
 repositories {
+	// Google's mirror of Maven Central, tried before Central: GitHub's build machines often get "too many requests" from Central.
+	maven {
+		name = "Maven Central mirror"
+		url = "https://maven-central.storage-download.googleapis.com/maven2/"
+	}
 	mavenCentral()
 	exclusiveContent {
 		forRepository {

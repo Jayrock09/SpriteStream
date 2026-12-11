@@ -16,6 +16,11 @@ sourceSets {
 }
 
 repositories {
+	// Google's mirror of Maven Central, tried before Central: GitHub's build machines often get "too many requests" from Central.
+	maven {
+		name = "Maven Central mirror"
+		url = "https://maven-central.storage-download.googleapis.com/maven2/"
+	}
 	mavenCentral()
 	maven {
 		name = "NeoForged"
@@ -77,7 +82,11 @@ neoForge {
 
 dependencies {
 	// Sodium owns terrain rendering; we patch its shaders and bind our resources. Never bundled.
-	implementation("net.caffeinemc:sodium-neoforge-mod:${rootProject.sodium_version}") { transitive = false }
+	// Sodium for NeoForge comes in two parts: "sodium-neoforge-mod" holds the classes we compile against, and
+	// "sodium-neoforge" is the jar players install, which adds Sodium's early-loading classes and carries the
+	// first one inside it. The game needs the second; the compiler can only see into the first.
+	compileOnly("net.caffeinemc:sodium-neoforge-mod:${rootProject.sodium_version}") { transitive = false }
+	runtimeOnly("net.caffeinemc:sodium-neoforge:${rootProject.sodium_version}") { transitive = false }
 	// The shared Iris hooks are compiled against Iris for Fabric; Iris has no NeoForge build for 26.4 yet, and
 	// the hooks are only switched on when a supported Iris is installed.
 	compileOnly("maven.modrinth:iris:${rootProject.iris_version}") { transitive = false }

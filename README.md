@@ -4,8 +4,9 @@
 > **AI was used to write the code for this project.** The idea, brainstorming, design and planning were all
 > done by a human (Jayrock09). Only the coding was done with AI.
 
-Fabric mod for Minecraft 26.3. Requires **Sodium 0.9.2+** (0.9.x). Optional: **Iris 1.11+** for shader packs,
-**Continuity** for connected textures.
+Mod for Minecraft 26.4, for **Fabric** and **NeoForge**. Requires **Sodium 0.9.4+** (0.9.x). Optional:
+**Iris 1.12+** for shader packs (Fabric only for now: Iris has no NeoForge build for 26.4), **Continuity** for
+connected textures.
 
 Lets huge block texture packs (512x–2048x, including LabPBR packs with POM) run inside a fixed VRAM budget.
 
@@ -51,7 +52,7 @@ Alpha Piscium.
 
 ## Known limits
 
-- The pool is uncompressed RGBA8: the 26.3 render API has no BCn formats.
+- The pool is uncompressed RGBA8: the 26.4 render API has no BCn formats.
 - Shader packs: `texelFetch` on the atlases and sampling in vertex/geometry shaders still read the base atlas;
   the shadow pass is not patched (it only needs cut-out alpha). An explicit `textureLod(..., 0)` is treated as
   "sharpest pool level".
@@ -72,45 +73,35 @@ Alpha Piscium.
 |---|---|---|
 | none | any | Streams through Sodium's terrain shader |
 | 1.12+ | Vulkan or OpenGL | Streams with and without shader packs (samplers bound as texture views) |
-| 1.11.x | OpenGL | Streams with and without shader packs (samplers bound as OpenGL texture names) |
-| 1.11.x | Vulkan | Iris 1.11 runs no shader packs on Vulkan. In testing (RX 9070) Iris 1.11.7 on Vulkan crashed on the loading screen (`VK_ERROR_DEVICE_LOST`) even with SpriteStream's streaming off, so use OpenGL with Iris 1.11 |
-| older than 1.11, or one whose code changed | any | Turns itself off and logs one line saying why; textures load as without the mod |
+| older than 1.12, or one whose code changed | any | Turns itself off and logs one line saying why; textures load as without the mod |
 
-**Sodium and Iris versions that work together** (each mod enforces part of this itself):
-
-| Iris | Sodium |
-|---|---|
-| 1.11.3 – 1.11.7 (latest public) | 0.9.2 – 0.9.3-beta.3. Sodium 0.9.3-beta.4 refuses to start with Iris 1.11.7 or older. |
-| 1.12 snapshot (not public) | 0.9.3-beta.1 (tested). With 0.9.3-beta.4 the terrain is corrupted (grid patterns, stretched triangles) whether or not SpriteStream is installed. |
-| none | any 0.9.x from 0.9.2 |
+Iris 1.11 was made for 26.3 and does not run on 26.4, so its hooks were removed in the 26.4 port.
 
 Before the Iris hooks are applied, SpriteStream reads the installed Iris's class files and checks that every
-method it hooks or calls is there, then picks the 1.12 or 1.11 hook set. If neither fits (for example a future
-Iris that changed those internals), it turns itself off instead of crashing the game. It never runs "half on",
-because Iris does not reload resource packs when you toggle shaders, so a shader pack turned on later would be
-stuck with the 64x base textures.
+method it hooks or calls is there. If they don't fit (for example a future Iris that changed those internals),
+it turns itself off instead of crashing the game. It never runs "half on", because Iris does not reload
+resource packs when you toggle shaders, so a shader pack turned on later would be stuck with the 64x base
+textures.
 
 ## Build / test
 
-Needs JDK 25. Sodium and Iris 1.11.7 are fetched from Modrinth (1.11.7 is only used to compile-check the 1.11
-hooks and in tests). To include the Iris hooks, point `irisJar` at an Iris 1.12 jar
-in a `local.properties` file (not committed), or pass `-PirisJar=<path>`:
+Needs JDK 25. The code shared by both loaders is in `common/`; `fabric/` and `neoforge/` each compile it into
+their own jar. Sodium comes from CaffeineMC's maven and Iris from Modrinth, so nothing has to be set up by hand.
 
 ```
-irisJar=C:/path/to/iris-fabric-1.12.0-snapshot+mc26.3.jar
-```
-
-Without it, the build leaves the Iris hooks out (Sodium-only).
-
-```
-gradlew build                                              # jar in build/libs
-gradlew runClient -PtestWorld="<world in run/saves>"       # automated A/B screenshots into run/spritestream-test
-gradlew runClient -Piris -PtestWorld="<world>"             # same, with Iris (shader pack set in run/config/iris.properties)
-gradlew runClient -Pbaseline -PtestWorld="<world>"         # SpriteStream disabled, for comparisons
+gradlew build                                              # both jars: fabric/build/libs and neoforge/build/libs
+gradlew :fabric:runClient -PtestWorld="<world in run/saves>"  # automated A/B screenshots into run/spritestream-test
+gradlew :fabric:runClient -Piris -PtestWorld="<world>"        # same, with Iris (shader pack set in run/config/iris.properties)
+gradlew :fabric:runClient -Pbaseline -PtestWorld="<world>"    # SpriteStream disabled, for comparisons
+gradlew :neoforge:runClient                                # NeoForge dev client (-PtestWorld, -Pbaseline, -PsmokeTest work too)
+gradlew :fabric:runClient -PsmokeTest                      # draws 120 frames, checks every mixin applies, then quits
 ```
 
 The test runs expect a world in `run/saves` and packs in `run/resourcepacks` / `run/shaderpacks`; those are
 not part of the repository.
+
+GitHub Actions builds both jars and runs the tests on every push, then starts each loader's client on a
+software renderer with `-PsmokeTest`, so a mixin that no longer fits fails the check.
 
 ## License
 
