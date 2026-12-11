@@ -864,13 +864,14 @@ public final class StreamManager {
 			this.widths = ws;
 			this.heights = hs;
 
+			// Stored before decoding, so free() releases the planes already done if a later one fails.
 			ByteBuffer[][] out = new ByteBuffer[this.page.planeCount][];
+			this.planes = out;
 			out[PoolPage.PLANE_COLOR] = this.decodePlane(this.sprite.resource, PoolPage.PLANE_COLOR);
 			if (this.page.planeCount > 1) {
 				out[PoolPage.PLANE_NORMAL] = this.sprite.normalResource == null ? null : this.decodePlane(this.sprite.normalResource, PoolPage.PLANE_NORMAL);
 				out[PoolPage.PLANE_SPECULAR] = this.sprite.specularResource == null ? null : this.decodePlane(this.sprite.specularResource, PoolPage.PLANE_SPECULAR);
 			}
-			this.planes = out;
 		}
 
 		/**
@@ -883,8 +884,9 @@ public final class StreamManager {
 			try (InputStream in = resource.open()) {
 				image = NativeImage.read(in);
 			}
+			ByteBuffer[] levels = new ByteBuffer[this.widths.length];
+			boolean done = false;
 			try {
-				ByteBuffer[] levels = new ByteBuffer[this.widths.length];
 				for (int level = 0; level < levels.length; level++) {
 					int lw = this.widths[level];
 					int lh = this.heights[level];
@@ -902,9 +904,18 @@ public final class StreamManager {
 						ImageOps.downsamplePlain(src, sw, sh, MemoryUtil.memAddress(levels[level]), lw, lh);
 					}
 				}
+				done = true;
 				return levels;
 			} finally {
 				image.close();
+				if (!done) {
+					// A failed decode must not leak the levels it already allocated off-heap.
+					for (ByteBuffer level : levels) {
+						if (level != null) {
+							MemoryUtil.memFree(level);
+						}
+					}
+				}
 			}
 		}
 

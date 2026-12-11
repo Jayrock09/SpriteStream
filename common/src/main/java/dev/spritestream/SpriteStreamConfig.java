@@ -59,9 +59,15 @@ public final class SpriteStreamConfig {
 			try {
 				config = fromJson(Files.readString(path));
 			} catch (Exception e) {
-				SpriteStreamMod.LOGGER.warn("Could not read {}, using defaults", path, e);
-				config = defaults();
+				// Leave the file as it is, so a typo does not silently wipe every other setting in it.
+				SpriteStreamMod.LOGGER.warn("Could not read {}, using defaults until it is fixed", path, e);
+				return defaults();
 			}
+		}
+		try {
+			Files.createDirectories(path.getParent());
+		} catch (IOException e) {
+			SpriteStreamMod.LOGGER.warn("Could not create {}", path.getParent(), e);
 		}
 		try (Writer writer = Files.newBufferedWriter(path)) {
 			GSON.toJson(config, writer);
