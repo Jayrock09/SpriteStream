@@ -80,6 +80,20 @@ neoForge {
 	}
 }
 
+// The smoke test runs on a virtual screen with a software renderer, where NeoForge's early loading window keeps
+// the game from opening its own window. Turn the early window off for that run, unless an fml.toml exists already.
+if (project.hasProperty("smokeTest")) {
+	tasks.matching { it.name == "runClient" }.configureEach {
+		doFirst {
+			def fml = file("run/config/fml.toml")
+			if (!fml.exists()) {
+				fml.parentFile.mkdirs()
+				fml.text = "earlyWindowControl = false\n"
+			}
+		}
+	}
+}
+
 dependencies {
 	// Sodium owns terrain rendering; we patch its shaders and bind our resources. Never bundled.
 	// Sodium for NeoForge comes in two parts: "sodium-neoforge-mod" holds the classes we compile against, and
