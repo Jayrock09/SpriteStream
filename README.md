@@ -4,9 +4,12 @@
 > **AI was used to write the code for this project.** The idea, brainstorming, design and planning were all
 > done by a human (Jayrock09). Only the coding was done with AI.
 
-Mod for Minecraft 26.4, for **Fabric** and **NeoForge**. Requires **Sodium 0.9.4+** (0.9.x). Optional:
-**Iris 1.12+** for shader packs (Fabric only for now: Iris has no NeoForge build for 26.4), **Continuity** for
-connected textures.
+Development build targeting Minecraft 26.4.1, for **Fabric** and **NeoForge**. Requires **Sodium 0.9.4+**
+(0.9.x). Optional: **Iris 1.12+** for shader packs, **Continuity** for connected textures.
+
+The 26.4.1 build uses Iris 1.12.5, which is published for both loaders and both Minecraft 26.4 patch releases.
+SpriteStream's Iris hook pre-flight is checked against both release jars. Full NeoForge shader-pack rendering still
+needs an in-game test; the previous 26.4/26.3 builds remain separate.
 
 Lets huge block texture packs (512x–2048x, including LabPBR packs with POM) run inside a fixed VRAM budget.
 
@@ -28,8 +31,8 @@ Lets huge block texture packs (512x–2048x, including LabPBR packs with POM) ru
   walks UVs inside a tile keeps working. The pool is registered with Iris's own sampler system, so it binds
   on both Iris's OpenGL and Vulkan backends.
 
-Tested on Vulkan with Optimum Realism 512x and Stratum 1024x, without shaders and with Bliss (POM on) and
-Alpha Piscium.
+Previous versions were tested on Vulkan with Optimum Realism 512x and Stratum 1024x, without shaders and with
+Bliss (POM on) and Alpha Piscium. The 26.4.1 port needs its own runtime and visual validation.
 
 ## Config (`config/spritestream.json`)
 
@@ -93,8 +96,10 @@ gradlew build                                              # both jars: fabric/b
 gradlew :fabric:runClient -PtestWorld="<world in run/saves>"  # automated A/B screenshots into run/spritestream-test
 gradlew :fabric:runClient -Piris -PtestWorld="<world>"        # same, with Iris (shader pack set in run/config/iris.properties)
 gradlew :fabric:runClient -Pbaseline -PtestWorld="<world>"    # SpriteStream disabled, for comparisons
-gradlew :neoforge:runClient                                # NeoForge dev client (-PtestWorld, -Pbaseline, -PsmokeTest work too)
-gradlew :fabric:runClient -PsmokeTest                      # draws 120 frames, checks every mixin applies, then quits
+gradlew :neoforge:runClient                                 # NeoForge dev client (-PtestWorld, -Pbaseline, -PsmokeTest work too)
+gradlew :fabric:runClient -PsmokeTest                       # draws 120 frames, checks every mixin applies, then quits
+gradlew :neoforge:runClient -PsmokeTest -Piris              # also loads the actual NeoForge Iris release
+gradlew :fabric:runClient -PsmokeTest -Piris                # same check on Fabric with Iris
 ```
 
 The test runs expect a world in `run/saves` and packs in `run/resourcepacks` / `run/shaderpacks`; those are

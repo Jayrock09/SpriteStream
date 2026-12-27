@@ -95,9 +95,11 @@ dependencies {
 	// first one inside it. The game needs the second; the compiler can only see into the first.
 	compileOnly("net.caffeinemc:sodium-neoforge-mod:${rootProject.sodium_version}") { transitive = false }
 	runtimeOnly("net.caffeinemc:sodium-neoforge:${rootProject.sodium_version}") { transitive = false }
-	// The shared Iris hooks are compiled against Iris for Fabric; Iris has no NeoForge build for 26.4 yet, and
-	// the hooks are only switched on when a supported Iris is installed.
-	compileOnly("maven.modrinth:iris:${rootProject.iris_version}") { transitive = false }
+	// Iris 1.12.5 has a NeoForge build. Compile against the actual loader's jar; Iris is optional at runtime.
+	compileOnly("maven.modrinth:iris:${rootProject.iris_neoforge_version}") { transitive = false }
+	if (project.hasProperty("iris")) {
+		runtimeOnly("maven.modrinth:iris:${rootProject.iris_neoforge_version}") { transitive = false }
+	}
 }
 
 processResources {

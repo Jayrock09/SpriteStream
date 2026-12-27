@@ -60,6 +60,7 @@ central.each { repositories.add(it) }
 configurations {
 	// The Iris jar, read straight from disk by the Iris tests (never on the game's classpath unless -Piris).
 	irisJar
+	irisNeoForgeJar
 }
 
 loom {
@@ -110,6 +111,7 @@ dependencies {
 	// Iris shader-pack support. Compiled against, never bundled.
 	compileOnly("maven.modrinth:iris:${rootProject.iris_version}") { transitive = false }
 	irisJar("maven.modrinth:iris:${rootProject.iris_version}") { transitive = false }
+	irisNeoForgeJar("maven.modrinth:iris:${rootProject.iris_neoforge_version}") { transitive = false }
 	// gradlew :fabric:runClient -Piris adds Iris so shader-pack (PBR/POM) streaming can be tested.
 	if (project.hasProperty("iris")) {
 		runtimeOnly("maven.modrinth:iris:${rootProject.iris_version}") { transitive = false }
@@ -129,6 +131,7 @@ test {
 	useJUnitPlatform()
 	// IrisHookCheckTest and IrisTransformTest read the Iris jar directly.
 	systemProperty "spritestream.iris112Jar", configurations.irisJar.singleFile.absolutePath
+	systemProperty "spritestream.irisNeoForgeJar", configurations.irisNeoForgeJar.singleFile.absolutePath
 	systemProperty "spritestream.testTmp", layout.buildDirectory.dir("tmp/iris-nested").get().asFile.absolutePath
 	testLogging {
 		events "failed"

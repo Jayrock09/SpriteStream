@@ -1,10 +1,10 @@
 # Changelog
 
-## 0.2.0-beta.1+26.4 (not released)
+## 0.2.0-beta.1+26.4.1 (not released)
 
-### Minecraft 26.4 and NeoForge
-- Ported to Minecraft 26.4, Sodium 0.9.4 and Iris 1.12.
-- New NeoForge build. Shader packs are Fabric only for now, because Iris has no NeoForge build for 26.4.
+### Minecraft 26.4.1 and NeoForge
+- Ported to the 26.4 line; this build targets the 26.4.1 release, Fabric API 0.170.1, Sodium 0.9.4 and Iris 1.12.5.
+- NeoForge now compiles its shared Iris hooks against the actual Iris NeoForge jar, and both loaders can opt into Iris in the dev client. Both Iris release jars pass the hook pre-flight; shader-pack rendering on NeoForge still needs an in-game check.
 - Iris 1.11 support removed: it was made for 26.3 and doesn't run on 26.4.
 
 ### Fixes

@@ -40,6 +40,12 @@ class IrisHookCheckTest {
 	}
 
 	@Test
+	void irisNeoForgeGetsTheTextureViewHooks() {
+		IrisHookCheck.Result result = IrisHookCheck.choose(jar("spritestream.irisNeoForgeJar"));
+		assertEquals(HookSet.TEXTURE_BINDING, result.set(), result.missing().toString());
+	}
+
+	@Test
 	void noIrisClassesMeansNoHooks() {
 		IrisHookCheck.Result result = IrisHookCheck.choose(name -> null);
 		assertEquals(HookSet.NONE, result.set());
