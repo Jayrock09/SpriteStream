@@ -38,6 +38,7 @@ class ModMetadataTest {
 		assertFalse(accepts(depends, "sodium", "0.10.0-alpha.1+mc26.4"));
 		assertTrue(accepts(depends, "fabricloader", "0.20.1"));
 		JsonObject suggests = metadata().getAsJsonObject("suggests");
+		assertTrue(accepts(suggests, "iris", "1.12.5+mc26.4.1"));
 		assertTrue(accepts(suggests, "iris", "1.12.3+mc26.4"));
 		assertTrue(accepts(suggests, "iris", "1.12.4-snapshot+mc26.4-local"));
 		assertFalse(accepts(suggests, "iris", "1.11.7+mc26.3"));
@@ -60,4 +61,3 @@ class ModMetadataTest {
 		assertTrue(ModMetadataTest.class.getClassLoader().getResource(json.get("icon").getAsString()) != null, "icon missing");
 	}
 }
-
