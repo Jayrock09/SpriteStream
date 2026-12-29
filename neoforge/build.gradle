@@ -73,7 +73,7 @@ neoForge {
 			}
 			// gradlew :neoforge:runClient -PsmokeTest opens the game, checks every hook loads, then closes it (used by CI)
 			if (project.hasProperty("smokeTest")) {
-				gameDirectory = project.layout.buildDirectory.dir("smoke")
+				gameDirectory = project.layout.projectDirectory.dir(project.smokeDir)
 				systemProperty "spritestream.smokeTest", "true"
 			}
 			if (project.hasProperty("baseline")) {

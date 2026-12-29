@@ -95,7 +95,7 @@ loom {
 			}
 			// gradlew :fabric:runClient -PsmokeTest opens the game, checks every hook loads, then closes it (used by CI)
 			if (project.hasProperty("smokeTest")) {
-				runDir "build/smoke"
+				runDir project.smokeDir
 				vmArg "-Dspritestream.smokeTest=true"
 			}
 			// gradlew :fabric:runClient -Pbaseline measures the game without SpriteStream touching any atlas
@@ -110,6 +110,10 @@ dependencies {
 	minecraft "com.mojang:minecraft:${rootProject.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${rootProject.loader_version}"
 	implementation "net.fabricmc.fabric-api:fabric-api:${rootProject.fabric_api_version}"
+	compileOnly("maven.modrinth:modmenu:${rootProject.modmenu_version}") { transitive = false }
+	if (project.hasProperty("modmenu") || project.hasProperty("testSettings")) {
+		runtimeOnly("maven.modrinth:modmenu:${rootProject.modmenu_version}") { transitive = false }
+	}
 
 	// Sodium owns terrain rendering; we patch its shaders and bind our resources.
 	implementation("net.caffeinemc:sodium-fabric:${rootProject.sodium_version}") { transitive = false }

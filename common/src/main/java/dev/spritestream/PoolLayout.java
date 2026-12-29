@@ -7,6 +7,13 @@ import org.jspecify.annotations.Nullable;
  * with their mip chains, fit the budget and the GPU's maximum texture size.
  */
 public record PoolLayout(int width, int height, int maxResolution) {
+	/** Estimated allocation for the pool textures only, including mip levels. Zero means no layout fits. */
+	public static long estimateBytes(SpriteStreamConfig config, int planes, int maxTexture) {
+		PoolLayout layout = compute((long) config.vramBudgetMiB << 20, planes, config.maxResolution,
+			config.baseResolution, maxTexture);
+		return layout == null ? 0 : layout.bytesPerPlane(config.baseResolution) * planes;
+	}
+
 	/**
 	 * @return the layout, or null when not even one block of the smallest pooled size ({@link BlockGrid#CELL})
 	 *     above the base resolution fits

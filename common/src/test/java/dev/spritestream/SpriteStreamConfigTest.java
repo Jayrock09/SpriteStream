@@ -1,14 +1,108 @@
 package dev.spritestream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 class SpriteStreamConfigTest {
+	@Test
+	void editsRoundTripWithoutChangingAnOpenSnapshot(@TempDir Path temp) throws IOException {
+		Path path = temp.resolve("config/spritestream.json");
+		SpriteStreamConfig original = SpriteStreamConfig.readForEditing(path);
+		SpriteStreamConfig edit = original.copy();
+		SpriteStreamConfig.saveEdits(path, original, edit);
+		assertFalse(Files.exists(path));
+		edit.vramBudgetMiB = 1536;
+		edit.baseResolution = 128;
+		edit.maxResolution = 1024;
+		edit.qualityBias = 1.25F;
+		edit.fadeSeconds = 0.5F;
+		edit.logStats = false;
+		assertEquals(64, original.baseResolution);
+		assertFalse(Files.exists(path));
+		SpriteStreamConfig.saveEdits(path, original, edit);
+		SpriteStreamConfig loaded = SpriteStreamConfig.load(path);
+		assertEquals(1536, loaded.vramBudgetMiB);
+		assertEquals(128, loaded.baseResolution);
+		assertEquals(1024, loaded.maxResolution);
+		assertEquals(1.25F, loaded.qualityBias);
+		assertEquals(0.5F, loaded.fadeSeconds);
+		assertFalse(loaded.logStats);
+		assertEquals(64, original.baseResolution);
+	}
+
+	@Test
+	void onlyEditedFieldsChangeInLegacyFiles(@TempDir Path temp) throws IOException {
+		Path path = temp.resolve("spritestream.json");
+		String source = """
+			{"animatedResolution":128, "probeColumns":101, "maxResolution":1200, "qualityBias":0.973,
+			 "extra":{"optional":null, "custom":[1,2,3]}}
+			""";
+		Files.writeString(path, source);
+		SpriteStreamConfig original = SpriteStreamConfig.readForEditing(path);
+		assertEquals(256, original.animatedResolution);
+		assertEquals(1024, original.maxResolution);
+		SpriteStreamConfig edit = original.copy();
+		SpriteStreamConfig.saveEdits(path, original, edit);
+		assertEquals(source, Files.readString(path));
+		edit.vramBudgetMiB = 3072;
+		SpriteStreamConfig.saveEdits(path, original, edit);
+		JsonObject expected = JsonParser.parseString(source).getAsJsonObject();
+		expected.addProperty("vramBudgetMiB", 3072);
+		assertEquals(expected, JsonParser.parseString(Files.readString(path)));
+		assertEquals(256, SpriteStreamConfig.load(path).animatedResolution);
+	}
+
+	@Test
+	void invalidOrNewerConfigurationCannotBeOverwritten(@TempDir Path temp) throws IOException {
+		Path path = temp.resolve("spritestream.json");
+		for (String source : List.of("", "null", "[]", "{", "{unquoted: 2}", "{\"vramBudgetMiB\":\"bad\"}", "{\"configVersion\":3}")) {
+			Files.writeString(path, source);
+			assertThrows(IOException.class, () -> SpriteStreamConfig.readForEditing(path), source);
+			assertEquals(source, Files.readString(path));
+		}
+	}
+
+	@Test
+	void staleEditorDoesNotOverwriteAnotherSave(@TempDir Path temp) throws IOException {
+		Path path = temp.resolve("spritestream.json");
+		Files.writeString(path, "{}");
+		SpriteStreamConfig original = SpriteStreamConfig.readForEditing(path);
+		SpriteStreamConfig edit = original.copy();
+		edit.qualityBias = 1.5F;
+		String external = "{\"logStats\":false}";
+		Files.writeString(path, external);
+		assertThrows(IOException.class, () -> SpriteStreamConfig.saveEdits(path, original, edit));
+		assertEquals(external, Files.readString(path));
+		try (var entries = Files.list(temp)) {
+			assertEquals(List.of(path), entries.toList());
+		}
+	}
+
+	@Test
+	void saveRespectsResolutionLimits(@TempDir Path temp) throws IOException {
+		Path path = temp.resolve("spritestream.json");
+		Files.writeString(path, "{\"baseResolution\":64,\"maxResolution\":128}");
+		SpriteStreamConfig original = SpriteStreamConfig.readForEditing(path);
+		SpriteStreamConfig edit = original.copy();
+		edit.baseResolution = 256;
+		edit.vramBudgetMiB = 1;
+		SpriteStreamConfig.saveEdits(path, original, edit);
+		JsonObject saved = JsonParser.parseString(Files.readString(path)).getAsJsonObject();
+		assertEquals(256, saved.get("baseResolution").getAsInt());
+		assertEquals(512, saved.get("maxResolution").getAsInt());
+		assertEquals(128, saved.get("vramBudgetMiB").getAsInt());
+	}
+
 	@Test
 	void firstRunCreatesConfigAndLaterLaunchesPreserveUserFiles(@TempDir Path temp) throws IOException {
 		Path path = temp.resolve("config/spritestream.json");

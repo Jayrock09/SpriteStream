@@ -36,14 +36,35 @@ Bliss (POM on) and Alpha Piscium. In-world rendering, shader packs and performan
 
 ## Config (`config/spritestream.json`)
 
-The first launch creates this file. Existing files are left intact. Upgrades and value limits apply in memory.
+On **NeoForge**, open **Mods → SpriteStream → Config**. On **Fabric**, install
+[Mod Menu](https://modrinth.com/mod/modmenu), open **Mods**, select **SpriteStream** and click
+its configure button. Mod Menu is optional for gameplay.
+
+- **Pool budget** limits the high-resolution pool in MiB. Type a value or use the 256 MiB steps.
+  The two estimates show alternative allocations with shaders off and on. Each includes mipmaps and
+  respects the GPU's maximum texture dimensions. Total game VRAM also includes the base atlases,
+  framebuffers, shader resources, other mods and driver overhead. Leave headroom for them.
+- **Detail distance** uses `qualityBias`. At 2× the same texture tier is requested roughly twice as
+  far away as at 1×, subject to zoom, field of view, screen size, render distance and available memory.
+- **Minimum** sets the always-loaded base resolution for eligible block textures. Increasing it from
+  64× to 128× can quadruple the base atlas pixel count outside the pool. **Maximum** caps streamed
+  detail. Its lowest option is 128× or double the minimum, whichever is higher. Neither setting
+  upscales smaller source images.
+
+**Save** applies detail distance, fade and logging immediately. **Restart Minecraft** to apply pool
+budget or resolution changes. **Defaults** resets only the six visible controls. **Cancel** or
+**Esc** discards edits. Hover or focus a control for more information.
+
+First launch creates the file. Saving updates only changed fields and retains unknown settings.
+If the file is invalid, newer than this build, or changed while the screen was open, the editor
+refuses to overwrite it. Manual JSON edits take effect at startup.
 
 | Key | Default | Meaning |
 |---|---|---|
 | `baseResolution` | 64 | Always-resident resolution of block textures |
 | `maxResolution` | 2048 | Largest pool block |
-| `vramBudgetMiB` | 2560 | Total pool size, shared by all planes (3 planes with a shader pack, so each gets a third) |
-| `qualityBias` | 1.0 | Texels per screen pixel to aim for (lower = less VRAM, softer) |
+| `vramBudgetMiB` | 2560 | Pool limit shared by all planes (three with a shader pack). Actual allocation depends on texture size limits and alignment. |
+| `qualityBias` | 1.0 | Target texels per screen pixel. Lower values request less detail while keeping the same pool allocation. |
 | `otherAtlasResolution` | 256 | Cap for item/particle/chest/etc. atlases (0 = off; GUI is never capped) |
 | `animatedResolution` | 256 | Cap for animated textures (these are not streamed) |
 | `probeColumns` / `probeRows` | 64 / 36 | Probe ray grid (jittered 4×4 over 16 frames) |
@@ -107,6 +128,13 @@ load a generated 512×512 stone texture, audit mixins after 120 frames and close
 
 Add `-Pbaseline` to verify streaming stays off and no pool is allocated. The GitHub workflow builds both
 loaders and runs the four startup checks with software rendering. It does not distribute JARs.
+
+Add `-PtestSettings` to a smoke run to exercise the loader's configuration menu, validation,
+Cancel, Save and reopening. It uses a disposable config under `build/smoke-settings` and includes
+Mod Menu on Fabric. To check a local resource pack, place its ZIP in that loader's
+`build/smoke-settings/resourcepacks` folder and add e.g. `-PsmokePack=Stratum512.zip -PsmokeSize=512`.
+The check verifies which pack supplied stone and its original pixel dimensions (512, 1024 or 2048).
+Use `-Pmodmenu` to include Mod Menu in a normal Fabric development launch.
 
 ### In-game checks
 

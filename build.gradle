@@ -11,6 +11,7 @@ subprojects {
 		it.options.release = 25
 	}
 	if (project.hasProperty("smokeTest")) {
+		ext.smokeDir = project.hasProperty("testSettings") ? "build/smoke-settings" : "build/smoke"
 		apply from: rootProject.file("gradle/smoke.gradle")
 	}
 

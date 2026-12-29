@@ -16,6 +16,9 @@
   "icon": "assets/spritestream/icon.png",
   "environment": "client",
   "entrypoints": {
+    "modmenu": [
+      "dev.spritestream.fabric.SpriteStreamModMenu"
+    ],
     "client": [
       "dev.spritestream.fabric.SpriteStreamFabric"
     ]
@@ -30,6 +33,7 @@
     "sodium": ">=0.9.4 <0.10.0-"
   },
   "suggests": {
+    "modmenu": "*",
     "iris": ">=1.12.0-",
     "continuity": "*"
   }

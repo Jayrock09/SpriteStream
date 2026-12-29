@@ -1,31 +1,55 @@
 import java.awt.image.BufferedImage
 import javax.imageio.ImageIO
 
-// Smoke clients use build/smoke exclusively. A synthetic 512x texture exercises the real
-// block atlas loader even on a clean checkout without a user's worlds or resource packs.
-def game = layout.buildDirectory.dir("smoke").get().asFile
+// Smoke clients use isolated directories under build/. By default a synthetic 512x
+// texture exercises the actual block atlas loader without using a player's packs.
+def game = project.file(project.smokeDir)
 def withIris = project.hasProperty("iris")
 def baseline = project.hasProperty("baseline")
+def testSettings = project.hasProperty("testSettings")
+// Optional local archive staged in the smoke directory. Use only the given pack so a
+// successful synthetic stone lookup cannot mask a failed real resource pack load.
+def packName = project.findProperty("smokePack")
+def size = project.findProperty("smokeSize") ?: "512"
+if (packName && (baseline || !(packName ==~ /[A-Za-z0-9_-]+\.zip/) || !(size ==~ /512|1024|2048/))) {
+	throw new GradleException("Use a staged ZIP name and a supported stone size with streaming enabled.")
+}
+if (testSettings) {
+	plugins.withId("java") {
+		project.sourceSets.main.java.srcDirs(rootProject.file("common/src/smoke/java"), file("src/smoke/java"))
+		tasks.named("jar") { exclude "dev/spritestream/smoke/**" }
+	}
+}
 
 tasks.matching { it.name == "runClient" }.configureEach {
+	if (testSettings) systemProperty "spritestream.testSettings", "true"
+	if (testSettings || packName) {
+		maxHeapSize = "1280m"
+		jvmArgs "-XX:ActiveProcessorCount=2"
+	}
 	doFirst {
-		def pack = new File(game, "resourcepacks/SpriteStreamSmoke")
-		def blocks = new File(pack, "assets/minecraft/textures/block")
-		blocks.mkdirs()
-		new File(pack, "pack.mcmeta").text = '{"pack":{"description":"SpriteStream smoke test","min_format":104,"max_format":104}}'
-		def image = new BufferedImage(512, 512, BufferedImage.TYPE_INT_RGB)
-		for (int y = 0; y < 512; y++) {
-			for (int x = 0; x < 512; x++) {
-				image.setRGB(x, y, ((x ^ y) & 32) == 0 ? 0x167e86 : 0xf8d26e)
+		if (testSettings) {
+			if (new File(game, ".pause").exists()) throw new GradleException("Settings test paused.")
+			def config = new File(game, "config/spritestream.json")
+			config.parentFile.mkdirs()
+			if (config.exists() && !config.text.contains('"settingsSmokeFixture"')) {
+				throw new GradleException("Unexpected existing config in the test directory. Refusing to overwrite it.")
 			}
+			config.text = '{"settingsSmokeFixture":true,"baseResolution":32,"vramBudgetMiB":128,"otherAtlasResolution":64,"animatedResolution":64,"decodeThreads":1}'
 		}
-		ImageIO.write(image, "png", new File(blocks, "stone.png"))
-		new File(game, "options.txt").text = '''onboardAccessibility:false
+		if (packName) {
+			if (!new File(game, "resourcepacks/${packName}").isFile()) throw new GradleException("Missing staged pack")
+		} else {
+			generatePack(game)
+		}
+		def selected = packName ?: "SpriteStreamSmoke"
+		new File(game, "options.txt").text = """onboardAccessibility:false
 narrator:0
 tutorialStep:none
 soundCategory_master:0.0
-resourcePacks:["vanilla","file/SpriteStreamSmoke"]
-'''
+maxFps:60
+resourcePacks:["vanilla","file/${selected}"]
+"""
 	}
 	doLast {
 		def log = new File(game, "logs/latest.log").getText("UTF-8")
@@ -33,12 +57,27 @@ resourcePacks:["vanilla","file/SpriteStreamSmoke"]
 			!log.contains("Smoke test: Iris " + (withIris ? "1.12.5" : "none"))) {
 			throw new GradleException("Smoke test did not complete the mixin audit with the expected Iris configuration.")
 		}
+		if (testSettings && !log.contains("Smoke test: settings passed")) throw new GradleException("Settings test failed.")
 		if (baseline) {
 			if (!log.contains("Smoke test: streaming off") || log.contains("[SpriteStream] Pool ")) {
 				throw new GradleException("Baseline client enabled streaming or allocated a pool.")
 			}
-		} else if (!log.contains("Smoke test: streaming on") || !log.contains("Smoke test: stone source 512x512")) {
-			throw new GradleException("Missing GPU pool or 512x512 block source. Check build/smoke/logs/latest.log.")
+		} else if (!log.contains("Smoke test: streaming on") || !log.contains("Smoke test: stone source ${size}x${size} from file/${packName ?: 'SpriteStreamSmoke'}")) {
+			throw new GradleException("Missing GPU pool or expected stone texture. Check ${game}/logs/latest.log.")
 		}
 	}
+}
+
+static void generatePack(File game) {
+	def pack = new File(game, "resourcepacks/SpriteStreamSmoke")
+	def blocks = new File(pack, "assets/minecraft/textures/block")
+	blocks.mkdirs()
+	new File(pack, "pack.mcmeta").text = '{"pack":{"description":"SpriteStream smoke test","min_format":104,"max_format":104}}'
+	def image = new BufferedImage(512, 512, BufferedImage.TYPE_INT_RGB)
+	for (int y = 0; y < 512; y++) {
+		for (int x = 0; x < 512; x++) {
+			image.setRGB(x, y, ((x ^ y) & 32) == 0 ? 0x167e86 : 0xf8d26e)
+		}
+	}
+	ImageIO.write(image, "png", new File(blocks, "stone.png"))
 }

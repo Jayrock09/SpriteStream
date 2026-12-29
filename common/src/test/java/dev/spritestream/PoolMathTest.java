@@ -13,6 +13,20 @@ class PoolMathTest {
 	private static final long MIB = 1L << 20;
 
 	@Test
+	void estimatesIncludeEveryPlaneAndMipAndRespectDeviceLimits() {
+		SpriteStreamConfig config = SpriteStreamConfig.defaults();
+		// The default RGBA8 page on a 16k device has six levels, 16384 down to 512.
+		assertEquals(1365 * MIB, PoolLayout.estimateBytes(config, 1, 16384));
+		assertEquals(3 * (256 + 64 + 16 + 4 + 1) * MIB + 3 * MIB / 4, PoolLayout.estimateBytes(config, 3, 8192));
+		assertEquals(0, PoolLayout.estimateBytes(config, 1, 64));
+		config.vramBudgetMiB = 256;
+		for (int planes : new int[] {1, 3}) {
+			long bytes = PoolLayout.estimateBytes(config, planes, 16384);
+			assertTrue(bytes > 0 && bytes <= 256 * MIB);
+		}
+	}
+
+	@Test
 	void baseAtlasIsEnoughUpToTheBaseResolution() {
 		assertEquals(0, ResolutionMath.target(64.0F, 64, 2048, 2048));
 		assertEquals(0, ResolutionMath.target(10.0F, 64, 2048, 2048));

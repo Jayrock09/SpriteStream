@@ -64,9 +64,12 @@ public final class PoolPage {
 	 * when not even one block of the smallest tier fits.
 	 */
 	public static @Nullable PoolPage create(final long budgetBytes, final int planeCount, final int wantedMax, final int baseResolution) {
-		int maxTexture = RenderSystem.getDevice().getDeviceInfo().limits().maxTextureSizeForFormat(GpuFormat.RGBA8_UNORM);
-		PoolLayout layout = PoolLayout.compute(budgetBytes, planeCount, wantedMax, baseResolution, maxTexture);
+		PoolLayout layout = PoolLayout.compute(budgetBytes, planeCount, wantedMax, baseResolution, textureLimit());
 		return layout == null ? null : new PoolPage(layout, baseResolution, planeCount);
+	}
+
+	static int textureLimit() {
+		return RenderSystem.getDevice().getDeviceInfo().limits().maxTextureSizeForFormat(GpuFormat.RGBA8_UNORM);
 	}
 
 	public long allocatedBytes() {

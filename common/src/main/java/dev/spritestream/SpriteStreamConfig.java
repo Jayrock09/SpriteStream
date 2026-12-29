@@ -2,16 +2,27 @@ package dev.spritestream;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
+import com.google.gson.Strictness;
+import dev.spritestream.platform.Platform;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
-import dev.spritestream.platform.Platform;
+import java.util.Objects;
+import org.jspecify.annotations.Nullable;
 
 /** User settings, stored in config/spritestream.json. */
 public final class SpriteStreamConfig {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+	private static final Gson EDIT_JSON = new GsonBuilder().setStrictness(Strictness.STRICT).serializeNulls().setPrettyPrinting().create();
 	private static final int CURRENT_VERSION = 2;
+
+	/** Exact text when the editor opened. Retain unknown fields and detect concurrent edits. */
+	private transient @Nullable String editingSource;
 
 	/** Bumped when a default changes, so files written with the old default pick up the new one. */
 	public int configVersion;
@@ -52,8 +63,83 @@ public final class SpriteStreamConfig {
 	/** Write a status line to the log every few seconds. */
 	public boolean logStats = true;
 
+	public static Path path() {
+		return Platform.get().configDir().resolve("spritestream.json");
+	}
+
 	public static SpriteStreamConfig load() {
-		return load(Platform.get().configDir().resolve("spritestream.json"));
+		return load(path());
+	}
+
+	public SpriteStreamConfig copy() {
+		SpriteStreamConfig copy = GSON.fromJson(GSON.toJsonTree(this), SpriteStreamConfig.class);
+		copy.editingSource = this.editingSource;
+		return copy;
+	}
+
+	private static @Nullable String readSource(final Path path) throws IOException {
+		if (Files.notExists(path, LinkOption.NOFOLLOW_LINKS)) {
+			return null;
+		}
+		if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) {
+			throw new IOException("Expected a regular spritestream.json file.");
+		}
+		return Files.readString(path);
+	}
+
+	/** The editor must never turn the startup fallback for a broken file into a write of defaults. */
+	public static SpriteStreamConfig readForEditing(final Path path) throws IOException {
+		String source = readSource(path);
+		if (source == null) {
+			return defaults();
+		}
+		try {
+			SpriteStreamConfig config = EDIT_JSON.fromJson(source, SpriteStreamConfig.class);
+			if (config == null) {
+				throw new IOException("Expected a JSON object in spritestream.json.");
+			}
+			if (config.configVersion > CURRENT_VERSION) {
+				throw new IOException("A newer version of SpriteStream created this file.");
+			}
+			config.migrate();
+			config.sanitize();
+			config.editingSource = source;
+			return config;
+		} catch (JsonParseException e) {
+			throw new IOException("Invalid spritestream.json. Fix the file and reopen settings.", e);
+		}
+	}
+
+	/** Only persist changed settings. Migrations and limits for other fields stay in memory. */
+	public static synchronized void saveEdits(final Path path, final SpriteStreamConfig original, final SpriteStreamConfig edited)
+		throws IOException {
+		SpriteStreamConfig normalized = edited.copy();
+		normalized.sanitize();
+		JsonObject before = GSON.toJsonTree(original).getAsJsonObject();
+		JsonObject after = GSON.toJsonTree(normalized).getAsJsonObject();
+		if (before.equals(after)) {
+			return;
+		}
+		String source = original.editingSource;
+		JsonObject output = source == null ? before.deepCopy() : EDIT_JSON.fromJson(source, JsonObject.class);
+		for (var setting : after.entrySet()) {
+			if (!setting.getValue().equals(before.get(setting.getKey()))) {
+				output.add(setting.getKey(), setting.getValue());
+			}
+		}
+
+		Path directory = path.toAbsolutePath().getParent();
+		Files.createDirectories(directory);
+		Path temp = Files.createTempFile(directory, "spritestream-", ".tmp");
+		try {
+			Files.writeString(temp, EDIT_JSON.toJson(output));
+			if (!Objects.equals(source, readSource(path))) {
+				throw new IOException("Settings changed on disk. Reopen the screen before saving.");
+			}
+			Files.move(temp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+		} finally {
+			Files.deleteIfExists(temp);
+		}
 	}
 
 	/** Migrate in memory. Starting a different loader or version must preserve existing settings. */

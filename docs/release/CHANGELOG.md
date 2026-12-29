@@ -2,6 +2,12 @@
 
 ## 0.2.0-beta.1+26.4.1 (not released)
 
+### Settings
+- Configure SpriteStream through NeoForge's Mods list or Fabric's optional Mod Menu.
+- Preview estimated pool VRAM with shaders on and off. Large budget or minimum resolution increases require confirmation.
+- Detail distance, fade and logging apply on Save. Restart Minecraft for pool budget and resolution changes.
+- The editor preserves unknown settings and checks for external edits before saving.
+
 ### Minecraft 26.4.1 and NeoForge
 - Ported to the 26.4 line; this build targets the 26.4.1 release, Fabric API 0.170.1, Sodium 0.9.4 and Iris 1.12.5.
 - NeoForge now compiles its shared Iris hooks against the actual Iris NeoForge jar, and both loaders can opt into Iris in the dev client. Both Iris release jars pass the hook pre-flight; shader-pack rendering on NeoForge still needs an in-game check.
