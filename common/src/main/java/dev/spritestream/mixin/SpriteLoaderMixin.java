@@ -37,12 +37,15 @@ public abstract class SpriteLoaderMixin {
 		final Set<MetadataSectionType<?>> additionalMetadata, @Local(argsOnly = true) final ResourceManager resources
 	) {
 		BaseAtlasLoader.beginReload(resources);
+		if (!BaseAtlasLoader.isActive()) {
+			return SpriteResourceLoader.create(additionalMetadata);
+		}
 		if (TextureAtlas.LOCATION_BLOCKS.equals(this.location)) {
 			return BaseAtlasLoader.createForBlocks(additionalMetadata);
 		}
 		// GUI sprites carry nine-slice borders in pixels, so shrinking them would break their layout.
 		int cap = SpriteStreamMod.config.otherAtlasResolution;
-		if (cap > 0 && !SpriteStreamMod.DISABLED && !GUI_ATLAS.equals(this.location)) {
+		if (cap > 0 && !GUI_ATLAS.equals(this.location)) {
 			return BaseAtlasLoader.createCapped(additionalMetadata, cap);
 		}
 		return SpriteResourceLoader.create(additionalMetadata);

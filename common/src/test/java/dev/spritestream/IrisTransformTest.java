@@ -13,22 +13,24 @@ import java.net.URLClassLoader;
 import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.lwjgl.system.MemoryUtil;
 import org.lwjgl.util.shaderc.Shaderc;
 
 /**
- * Runs each Iris version's own terrain-shader transform (the step our TransformPatcher hook post-processes) on a
- * shader-pack program, applies our patch to the result, and compiles it: for Iris 1.11 as OpenGL GLSL (the only
- * backend 1.11 runs shader packs on), for Iris 1.12 for Vulkan.
+ * Runs Iris 1.12's terrain-shader transform on a shader-pack program, applies our patch to the result,
+ * and compiles it for OpenGL and Vulkan.
  */
 class IrisTransformTest {
 	private static final String VERTEX = """
@@ -151,7 +153,18 @@ class IrisTransformTest {
 		}
 	}
 
+	@TempDir
+	static Path tempDir;
+
 	private static @org.jspecify.annotations.Nullable URLClassLoader sharedIris;
+
+	@AfterAll
+	static void closeIris() throws IOException {
+		if (sharedIris != null) {
+			sharedIris.close();
+			sharedIris = null;
+		}
+	}
 
 	/** The isolated Iris shared by every test here, with its config pointed at a temporary directory. */
 	private static synchronized URLClassLoader sharedIris(final Path jar) throws Exception {
@@ -165,12 +178,15 @@ class IrisTransformTest {
 		try {
 			Class<?> iris = loader.loadClass("net.irisshaders.iris.Iris");
 			Class<?> configClass = loader.loadClass("net.irisshaders.iris.config.IrisConfig");
-			Path tmp = Files.createTempDirectory("iris-config");
+			Path tmp = Files.createTempDirectory(tempDir, "iris-config-");
 			Object config = configClass.getConstructor(Path.class, Path.class)
 				.newInstance(tmp.resolve("iris.properties"), tmp.resolve("excluded.json"));
 			Field field = iris.getDeclaredField("irisConfig");
 			field.setAccessible(true);
 			field.set(null, config);
+		} catch (Exception | Error e) {
+			loader.close();
+			throw e;
 		} finally {
 			thread.setContextClassLoader(previousContext);
 		}
@@ -199,20 +215,37 @@ class IrisTransformTest {
 	private static URLClassLoader isolatedIris(final Path jar) throws IOException {
 		List<URL> urls = new ArrayList<>();
 		urls.add(jar.toUri().toURL());
-		Path nested = Path.of(System.getProperty("spritestream.testTmp", System.getProperty("java.io.tmpdir")), jar.getFileName().toString());
-		Files.createDirectories(nested);
-		try (ZipFile zip = new ZipFile(jar.toFile())) {
-			for (ZipEntry entry : Collections.list(zip.entries())) {
-				if (entry.getName().startsWith("META-INF/jars/") && entry.getName().endsWith(".jar")) {
-					Path out = nested.resolve(entry.getName().substring("META-INF/jars/".length()));
-					try (InputStream in = zip.getInputStream(entry)) {
-						Files.copy(in, out, StandardCopyOption.REPLACE_EXISTING);
-					}
-					urls.add(out.toUri().toURL());
-				}
-			}
+		for (Path library : extractLibraries(jar, tempDir)) {
+			urls.add(library.toUri().toURL());
 		}
 		return new ChildFirst(urls.toArray(URL[]::new), IrisTransformTest.class.getClassLoader());
+	}
+
+	/** Preserve classpath order, but never use archive-supplied names as filesystem paths. */
+	static List<Path> extractLibraries(final Path jar, final Path parent) throws IOException {
+		String prefix = "META-INF/jars/";
+		Path nested = Files.createTempDirectory(parent, "iris-libraries-");
+		List<Path> libraries = new ArrayList<>();
+		Set<String> names = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+		try (ZipFile zip = new ZipFile(jar.toFile())) {
+			var entries = zip.entries();
+			while (entries.hasMoreElements()) {
+				ZipEntry entry = entries.nextElement();
+				if (!entry.getName().startsWith(prefix) || !entry.getName().endsWith(".jar")) {
+					continue;
+				}
+				String name = entry.getName().substring(prefix.length());
+				if (!name.matches("[a-zA-Z0-9_][a-zA-Z0-9_.+~-]*\\.jar") || !names.add(name)) {
+					throw new IOException("Invalid or duplicate nested Iris library name");
+				}
+				Path out = nested.resolve("library-" + libraries.size() + ".jar");
+				try (InputStream in = zip.getInputStream(entry)) {
+					Files.copy(in, out);
+				}
+				libraries.add(out);
+			}
+		}
+		return libraries;
 	}
 
 	private static final class ChildFirst extends URLClassLoader {

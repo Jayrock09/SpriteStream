@@ -2,9 +2,27 @@ package dev.spritestream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 class SpriteStreamConfigTest {
+	@Test
+	void firstRunCreatesConfigAndLaterLaunchesPreserveUserFiles(@TempDir Path temp) throws IOException {
+		Path path = temp.resolve("config/spritestream.json");
+		SpriteStreamConfig.load(path);
+		assertEquals(64, SpriteStreamConfig.fromJson(Files.readString(path)).baseResolution);
+		String settings = "{\"vramBudgetMiB\":1024,\"unknownSetting\":true}";
+		Files.writeString(path, settings);
+		assertEquals(1024, SpriteStreamConfig.load(path).vramBudgetMiB);
+		assertEquals(settings, Files.readString(path));
+		Files.writeString(path, "{");
+		assertEquals(64, SpriteStreamConfig.load(path).baseResolution);
+		assertEquals("{", Files.readString(path));
+	}
+
 	@Test
 	void defaultsAreSane() {
 		SpriteStreamConfig config = SpriteStreamConfig.defaults();

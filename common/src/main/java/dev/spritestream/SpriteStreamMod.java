@@ -18,7 +18,6 @@ public final class SpriteStreamMod {
 	private static @Nullable Object irisApi;
 	private static @Nullable Method irisPackInUse;
 	private static boolean irisLookupDone;
-	private static boolean irisWarned;
 
 	private SpriteStreamMod() {
 	}
@@ -39,6 +38,16 @@ public final class SpriteStreamMod {
 	 * (Iris builds those on top of Sodium too).
 	 */
 	public static boolean shouldStream() {
+		return Session.STREAM;
+	}
+
+	// The mod list and installed hooks are fixed for the session. Shader pipelines can be
+	// created before the first atlas reload, and the bind check runs on every terrain pass.
+	private static final class Session {
+		private static final boolean STREAM = checkStreaming();
+	}
+
+	private static boolean checkStreaming() {
 		if (DISABLED || !Platform.get().isModLoaded("sodium")) {
 			return false;
 		}
@@ -47,11 +56,8 @@ public final class SpriteStreamMod {
 		// would leave a pack turned on later stuck at the base resolution.)
 		IrisCompat.Decision iris = IrisCompat.decision();
 		if (!iris.stream()) {
-			if (!irisWarned) {
-				irisWarned = true;
-				LOGGER.warn("[SpriteStream] Streaming is off: {}. Textures load exactly as without SpriteStream. "
-					+ "Remove Iris or use Iris 1.12 or newer to use it.", iris.whyOff());
-			}
+			LOGGER.warn("[SpriteStream] Streaming is off: {}. Textures load exactly as without SpriteStream. "
+				+ "Remove Iris or use Iris 1.12 or newer to use it.", iris.whyOff());
 			return false;
 		}
 		return true;

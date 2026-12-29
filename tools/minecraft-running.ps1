@@ -1,4 +1,12 @@
-# Exit 0 when a Minecraft client is running (Prism launch or a dev client), 1 otherwise.
-$game = Get-CimInstance Win32_Process -Filter "Name='java.exe' OR Name='javaw.exe'" |
-	Where-Object { $_.CommandLine -match 'PrismLauncher|KnotClient|devlaunchinjector|net\.minecraft\.client\.main\.Main' }
-if ($game) { $game | ForEach-Object { Write-Output "running: pid $($_.ProcessId)" }; exit 0 } else { exit 1 }
+# 0 = game running, 3 = idle, any other status = unable to confirm.
+$ErrorActionPreference = 'Stop'
+foreach ($process in Get-CimInstance Win32_Process -Filter "Name='java.exe' OR Name='javaw.exe'") {
+	if ([string]::IsNullOrWhiteSpace($process.CommandLine)) {
+		throw "Cannot identify Java process $($process.ProcessId)"
+	}
+	if ($process.CommandLine -match 'PrismLauncher|KnotClient|devlaunchinjector|net\.minecraft\.client\.main\.Main|net\.neoforged\.devlaunch|--launchTarget[ =]+(forge|neo)?client') {
+		Write-Output "running: pid $($process.ProcessId)"
+		exit 0
+	}
+}
+exit 3

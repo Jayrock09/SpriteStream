@@ -158,7 +158,7 @@ public final class ShaderPatch {
 	 * which leaves the terrain shaders exactly as without the mod (for measuring the lookup's cost).
 	 */
 	public static boolean enabled() {
-		return !SpriteStreamMod.DISABLED && !SpriteStreamMod.DEBUG.contains("nopatch");
+		return SpriteStreamMod.shouldStream() && !SpriteStreamMod.DEBUG.contains("nopatch");
 	}
 
 	// ---------------------------------------------------------------- Sodium (no shader pack)

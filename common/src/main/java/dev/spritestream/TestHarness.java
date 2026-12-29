@@ -12,12 +12,14 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * Development-only visual check, enabled with {@code -Dspritestream.test=true}. Once the world renders it
+ * Development-only visual check, enabled with {@code -Dspritestream.test=true} in a marked disposable save.
+ * Once the world renders it
  * builds a brick wall and a jungle-log wall in front of the player, then saves each view twice: streamed and
  * forced to the base atlas. Brick uses connected/random variants in many packs; the log wall is seen at a
  * grazing angle, where block-edge artifacts show up.
  */
-final class TestHarness {
+public final class TestHarness {
+	private static final DevWorldGuard WORLD = new DevWorldGuard();
 	static final boolean ENABLED = Boolean.getBoolean("spritestream.test");
 	private static long startNanos = -1;
 	private static int step;
@@ -28,8 +30,8 @@ final class TestHarness {
 	private TestHarness() {
 	}
 
-	static void frame(final Minecraft minecraft) {
-		if (!ENABLED || minecraft.player == null || minecraft.level == null) {
+	public static void frame(final Minecraft minecraft) {
+		if (!ENABLED || minecraft.player == null || minecraft.level == null || !WORLD.allows(minecraft)) {
 			return;
 		}
 		long now = System.nanoTime();
@@ -62,35 +64,43 @@ final class TestHarness {
 			}
 			case 2 -> {
 				if (seconds > 20.0F) {
-					StreamManager.get().logUsage("bricks");
 					save(minecraft, new File(dir, "bricks-streamed.png"));
-					if (SpriteStreamMod.DEBUG.contains("dump")) {
-						StreamManager.get().debugDump("brick", new File(dir, "pool-dump"));
+					if (BaseAtlasLoader.isActive()) {
+						StreamManager.get().logUsage("bricks");
+						if (SpriteStreamMod.DEBUG.contains("dump")) {
+							StreamManager.get().debugDump("brick", new File(dir, "pool-dump"));
+						}
+						StreamManager.forceBase = true;
 					}
-					StreamManager.forceBase = true;
 					step++;
 				}
 			}
 			case 3 -> {
 				if (seconds > 22.0F) {
 					save(minecraft, new File(dir, "bricks-base.png"));
-					StreamManager.forceBase = false;
+					if (BaseAtlasLoader.isActive()) {
+						StreamManager.forceBase = false;
+					}
 					look(9.0, 1.5, 3.0); // jungle logs at a grazing angle
 					step++;
 				}
 			}
 			case 4 -> {
 				if (seconds > 36.0F) {
-					StreamManager.get().logUsage("logs");
 					save(minecraft, new File(dir, "logs-streamed.png"));
-					StreamManager.forceBase = true;
+					if (BaseAtlasLoader.isActive()) {
+						StreamManager.get().logUsage("logs");
+						StreamManager.forceBase = true;
+					}
 					step++;
 				}
 			}
 			case 5 -> {
 				if (seconds > 38.0F) {
 					save(minecraft, new File(dir, "logs-base.png"));
-					StreamManager.forceBase = false;
+					if (BaseAtlasLoader.isActive()) {
+						StreamManager.forceBase = false;
+					}
 					step++;
 				}
 			}

@@ -3,9 +3,9 @@ package dev.spritestream;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import java.io.IOException;
-import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import dev.spritestream.platform.Platform;
 
 /** User settings, stored in config/spritestream.json. */
@@ -53,24 +53,24 @@ public final class SpriteStreamConfig {
 	public boolean logStats = true;
 
 	public static SpriteStreamConfig load() {
-		Path path = Platform.get().configDir().resolve("spritestream.json");
-		SpriteStreamConfig config = defaults();
+		return load(Platform.get().configDir().resolve("spritestream.json"));
+	}
+
+	/** Migrate in memory. Starting a different loader or version must preserve existing settings. */
+	static SpriteStreamConfig load(final Path path) {
 		if (Files.exists(path)) {
 			try {
-				config = fromJson(Files.readString(path));
+				return fromJson(Files.readString(path));
 			} catch (Exception e) {
 				// Leave the file as it is, so a typo does not silently wipe every other setting in it.
 				SpriteStreamMod.LOGGER.warn("Could not read {}, using defaults until it is fixed", path, e);
 				return defaults();
 			}
 		}
+		SpriteStreamConfig config = defaults();
 		try {
 			Files.createDirectories(path.getParent());
-		} catch (IOException e) {
-			SpriteStreamMod.LOGGER.warn("Could not create {}", path.getParent(), e);
-		}
-		try (Writer writer = Files.newBufferedWriter(path)) {
-			GSON.toJson(config, writer);
+			Files.writeString(path, GSON.toJson(config), StandardOpenOption.CREATE_NEW);
 		} catch (IOException e) {
 			SpriteStreamMod.LOGGER.warn("Could not write {}", path, e);
 		}

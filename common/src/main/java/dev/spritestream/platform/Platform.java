@@ -27,7 +27,7 @@ public interface Platform {
 	 * Wraps a sprite loading function as a {@link SpriteResourceLoader}. NeoForge changes that interface's single
 	 * method, so each loader builds the wrapper itself.
 	 */
-	SpriteResourceLoader spriteLoader(SpriteLoad load);
+	SpriteResourceLoader spriteLoader(SpriteResourceLoader vanilla, SpriteLoad load);
 
 	/** Loads one sprite, the way vanilla's {@code SpriteResourceLoader} does; null means "use the missing texture". */
 	@FunctionalInterface
@@ -94,7 +94,7 @@ public interface Platform {
 		}
 
 		@Override
-		public SpriteResourceLoader spriteLoader(final SpriteLoad load) {
+		public SpriteResourceLoader spriteLoader(final SpriteResourceLoader vanilla, final SpriteLoad load) {
 			throw new UnsupportedOperationException("sprite loading needs a mod loader");
 		}
 	}

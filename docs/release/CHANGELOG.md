@@ -8,6 +8,10 @@
 - Iris 1.11 support removed: it was made for 26.3 and doesn't run on 26.4.
 
 ### Fixes
+- Disabled streaming now skips atlas resizing, GPU pool allocation and terrain shader changes together.
+- NeoForge sprites with custom constructors use the original loader.
+- The screenshot and benchmark tools require disposable saves. Each benchmark gets its own directory.
+- Automated checks load a generated 512×512 block texture on both loaders, with and without Iris.
 - A texture that failed to decode leaked the memory of the levels already decoded.
 - A config file that couldn't be read (a typo in the JSON, for example) was overwritten with the defaults. It is
   now left alone and the defaults are used for that session.

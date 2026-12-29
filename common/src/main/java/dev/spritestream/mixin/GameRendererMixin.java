@@ -1,6 +1,8 @@
 package dev.spritestream.mixin;
 
+import dev.spritestream.BaseAtlasLoader;
 import dev.spritestream.Benchmark;
+import dev.spritestream.TestHarness;
 import dev.spritestream.SmokeTest;
 import dev.spritestream.StreamManager;
 import net.minecraft.client.Minecraft;
@@ -18,6 +20,9 @@ public abstract class GameRendererMixin {
 	private void spritestream$frame(final DeltaTracker deltaTracker, final CallbackInfo ci) {
 		Benchmark.frame(Minecraft.getInstance());
 		SmokeTest.frame(Minecraft.getInstance());
-		StreamManager.get().frame();
+		if (BaseAtlasLoader.isActive()) {
+			StreamManager.get().frame();
+		}
+		TestHarness.frame(Minecraft.getInstance());
 	}
 }

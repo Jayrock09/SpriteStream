@@ -66,6 +66,15 @@ class IrisHookCheckTest {
 	}
 
 	@Test
+	void missingIrisApiOrFragmentTypeDisablesHooks() {
+		Function<String, byte @Nullable []> iris = jar("spritestream.iris112Jar");
+		for (String missing : List.of("api/v0/IrisApi", "pipeline/transform/PatchShaderType")) {
+			IrisHookCheck.Result result = IrisHookCheck.choose(name -> name.endsWith("/" + missing) ? null : iris.apply(name));
+			assertEquals(HookSet.NONE, result.set(), missing);
+		}
+	}
+
+	@Test
 	void theMixinListMatchesTheMixinClasses() {
 		for (HookSet set : List.of(HookSet.TEXTURE_BINDING)) {
 			for (String mixin : set.mixins()) {

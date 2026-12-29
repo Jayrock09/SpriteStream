@@ -112,6 +112,10 @@ public final class StreamManager {
 		});
 	}
 
+	static boolean hasPool() {
+		return instance != null && instance.page != null;
+	}
+
 	public static StreamManager get() {
 		if (instance == null) {
 			instance = new StreamManager();
@@ -131,7 +135,7 @@ public final class StreamManager {
 		this.ensureCommonResources();
 
 		SpriteStreamConfig config = SpriteStreamMod.config;
-		Map<Identifier, BaseAtlasLoader.Source> sources = BaseAtlasLoader.isActive() ? BaseAtlasLoader.sources() : Map.of();
+		Map<Identifier, BaseAtlasLoader.Source> sources = BaseAtlasLoader.sources();
 		ResourceManager resources = Minecraft.getInstance().getResourceManager();
 
 		List<StreamedSprite> list = new ArrayList<>();
@@ -382,9 +386,6 @@ public final class StreamManager {
 		if (!RenderSystem.isOnRenderThread()) {
 			return;
 		}
-		if (SpriteStreamMod.DISABLED) {
-			return;
-		}
 		long frameStart = System.nanoTime();
 		this.ensureCommonResources();
 		this.frame++;
@@ -473,7 +474,6 @@ public final class StreamManager {
 		if (config.logStats && now - this.lastStats > 5_000_000_000L) {
 			this.logStats(now);
 		}
-		TestHarness.frame(minecraft);
 	}
 
 	/** Benchmark evidence: resident/wanted resolution of every sprite whose name contains one of {@code parts}. */

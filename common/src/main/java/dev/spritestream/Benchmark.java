@@ -23,7 +23,8 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Development-only benchmark, enabled with {@code -Dspritestream.bench=<label>} (or {@code survey}). It flies a
+ * Development-only benchmark for marked disposable saves, enabled with {@code -Dspritestream.bench=<label>}
+ * (or {@code survey}). It flies a
  * spectator camera to fixed spots in a fixed-seed world, waits for chunks and streaming to settle, then records
  * every frame time for a fixed period, plus the CPU time SpriteStream spends per frame. Results go to
  * {@code spritestream-bench/<label>/} in the game directory.
@@ -33,8 +34,9 @@ import org.jspecify.annotations.Nullable;
  * </ul>
  */
 public final class Benchmark {
+	private static final DevWorldGuard WORLD = new DevWorldGuard();
 	static final @Nullable String LABEL = System.getProperty("spritestream.bench");
-	public static final boolean ENABLED = LABEL != null && !LABEL.isBlank();
+	public static final boolean ENABLED = LABEL != null && DevWorldGuard.validName(LABEL);
 	private static final float WARMUP_SECONDS = Float.parseFloat(System.getProperty("spritestream.benchWarmup", "25"));
 	/** {@code -Dspritestream.benchScenes=materials}: emissive and metal blocks near and far, by day and night. */
 	private static final String SCENES = System.getProperty("spritestream.benchScenes", "spots");
@@ -70,7 +72,7 @@ public final class Benchmark {
 	}
 
 	public static void frame(final Minecraft minecraft) {
-		if (!ENABLED || minecraft.player == null || minecraft.level == null) {
+		if (!ENABLED || minecraft.player == null || minecraft.level == null || !WORLD.allows(minecraft)) {
 			return;
 		}
 		long now = System.nanoTime();
@@ -447,7 +449,7 @@ public final class Benchmark {
 		try {
 			for (String line : Files.readAllLines(file.toPath(), StandardCharsets.UTF_8)) {
 				String[] p = line.trim().split("\\s+");
-				if (p.length == 6) {
+				if (p.length == 6 && DevWorldGuard.validName(p[0])) {
 					spots.add(new Spot(p[0], Double.parseDouble(p[1]), Double.parseDouble(p[2]), Double.parseDouble(p[3]),
 						Float.parseFloat(p[4]), Float.parseFloat(p[5])));
 				}
@@ -459,6 +461,9 @@ public final class Benchmark {
 		if (only != null) {
 			List<String> keep = Arrays.asList(only.split(","));
 			spots.removeIf(s -> !keep.contains(s.name()));
+		}
+		if (spots.isEmpty()) {
+			throw new IllegalStateException("No matching benchmark scenes in " + file);
 		}
 	}
 
@@ -489,10 +494,10 @@ public final class Benchmark {
 			Locale.ROOT, "%s,%s,%d,%.1f,%.1f,%.2f,%.2f,%.2f,%.3f,%.3f,%.3f,%.3f,%.0f,%s,%.1f",
 			LABEL, spot.name(), n, 1000.0 / avgMs, lowFps, avgMs, p50, p99,
 			streamNanos / 1e6 / n, probeNanos / 1e6 / n, assignNanos / 1e6 / n, uploadNanos / 1e6 / n, (double) rays / n,
-			StreamManager.get().benchUsage(), warmupMax / 1e6
+			BaseAtlasLoader.isActive() ? StreamManager.get().benchUsage() : "disabled", warmupMax / 1e6
 		);
 		results.add(line);
-		if ("extras".equals(SCENES)) {
+		if ("extras".equals(SCENES) && BaseAtlasLoader.isActive()) {
 			SpriteStreamMod.LOGGER.info("[SpriteStream] BENCH-RESIDENT {} {}", spot.name(),
 				StreamManager.get().residentOf("glass", "bookshelf", "sandstone", "stone_bricks", "jungle_log", "block/bricks"));
 		}

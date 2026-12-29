@@ -57,9 +57,6 @@ public final class BaseAtlasLoader {
 		preparePbrForCurrentLoad = activeForCurrentLoad
 			&& SpriteStreamMod.config.preparePbrMapsAtLoad
 			&& IrisCompat.shaderPacksPossible();
-		if (!activeForCurrentLoad) {
-			SpriteStreamMod.LOGGER.info("[SpriteStream] Streaming disabled for this reload; textures load unchanged");
-		}
 	}
 
 	public static boolean isActive() {
@@ -73,7 +70,7 @@ public final class BaseAtlasLoader {
 	/** Loader for the block atlas: shrinks to the base resolution and records sources for streaming. */
 	public static SpriteResourceLoader createForBlocks(final Set<MetadataSectionType<?>> additionalMetadataSections) {
 		SpriteResourceLoader vanilla = SpriteResourceLoader.create(additionalMetadataSections);
-		return Platform.get().spriteLoader((spriteLocation, resource) -> {
+		return Platform.get().spriteLoader(vanilla, (spriteLocation, resource) -> {
 			if (!activeForCurrentLoad) {
 				return vanilla.loadSprite(spriteLocation, resource);
 			}
@@ -138,7 +135,7 @@ public final class BaseAtlasLoader {
 	 */
 	public static SpriteResourceLoader createCapped(final Set<MetadataSectionType<?>> additionalMetadataSections, final int cap) {
 		SpriteResourceLoader vanilla = SpriteResourceLoader.create(additionalMetadataSections);
-		return Platform.get().spriteLoader(
+		return Platform.get().spriteLoader(vanilla,
 			(spriteLocation, resource) -> load(spriteLocation, resource, additionalMetadataSections, vanilla, cap, false)
 		);
 	}

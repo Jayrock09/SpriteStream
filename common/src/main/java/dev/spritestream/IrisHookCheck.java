@@ -21,6 +21,8 @@ public final class IrisHookCheck {
 	private static final String LOADER = "net/irisshaders/iris/pbr/loader/AtlasPBRLoader";
 	private static final String SAMPLER_HOLDER = "net/irisshaders/iris/gl/sampler/SamplerHolder";
 	private static final String GL_SAMPLER = "net/irisshaders/iris/gl/sampler/GlSampler";
+	private static final String PATCH_TYPE = "net/irisshaders/iris/pipeline/transform/PatchShaderType";
+	private static final String IRIS_API = "net/irisshaders/iris/api/v0/IrisApi";
 
 	/** A member the hooks need: a method (descriptor starts with '(') or a field. */
 	private record Need(String owner, String name, String descriptor, @Nullable String calls) {
@@ -28,6 +30,9 @@ public final class IrisHookCheck {
 
 	/** Hooked or called by the shader-transform, PBR-loader and sampler hooks of every set. */
 	private static final List<Need> COMMON = List.of(
+		new Need(PATCH_TYPE, "FRAGMENT", "L" + PATCH_TYPE + ";", null),
+		new Need(IRIS_API, "getInstance", "()L" + IRIS_API + ";", null),
+		new Need(IRIS_API, "isShaderPackInUse", "()Z", null),
 		new Need(
 			"net/irisshaders/iris/samplers/IrisSamplers",
 			"addLevelSamplers",

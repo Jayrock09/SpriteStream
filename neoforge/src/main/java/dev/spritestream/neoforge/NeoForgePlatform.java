@@ -3,6 +3,10 @@ package dev.spritestream.neoforge;
 import dev.spritestream.platform.Platform;
 import java.nio.file.Path;
 import net.minecraft.client.renderer.texture.atlas.SpriteResourceLoader;
+import net.minecraft.client.renderer.texture.SpriteContents;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.Resource;
+import net.neoforged.neoforge.client.textures.SpriteContentsConstructor;
 import net.neoforged.fml.loading.FMLLoader;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.fml.loading.moddiscovery.ModInfo;
@@ -34,14 +38,20 @@ public final class NeoForgePlatform implements Platform {
 		return FMLPaths.CONFIGDIR.get();
 	}
 
-	/**
-	 * NeoForge's loader method also takes a {@code SpriteContentsConstructor}, which only matters to mods that
-	 * replace the sprite class. SpriteStream builds plain sprites; anything it hands back to vanilla still goes
-	 * through NeoForge's default constructor.
-	 */
+	/** Mods using NeoForge's explicit constructor overload need their own sprite type and original dimensions. */
 	@Override
-	public SpriteResourceLoader spriteLoader(final SpriteLoad load) {
-		return (spriteLocation, resource, constructor) -> load.load(spriteLocation, resource);
+	public SpriteResourceLoader spriteLoader(final SpriteResourceLoader vanilla, final SpriteLoad load) {
+		return new SpriteResourceLoader() {
+			@Override
+			public @Nullable SpriteContents loadSprite(final Identifier id, final Resource resource) {
+				return load.load(id, resource);
+			}
+
+			@Override
+			public @Nullable SpriteContents loadSprite(final Identifier id, final Resource resource, final SpriteContentsConstructor constructor) {
+				return vanilla.loadSprite(id, resource, constructor);
+			}
+		};
 	}
 
 	@Override

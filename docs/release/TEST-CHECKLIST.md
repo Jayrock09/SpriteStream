@@ -1,5 +1,7 @@
 # In-game test checklist — 0.1.0-beta.1+26.3
 
+> Historical checklist for 26.3. See the [current build and test instructions](../../README.md#build-and-test) for 26.4.1.
+
 > Most of this list was run in the dev client on 2026-11-06 (OpenGL + Vulkan, RX 9070); results and
 > screenshots are in `docs/perf/RESULTS.md`. What is left for a person: Iris 1.11.7 on Vulkan without SpriteStream (it crashed
 > in testing, apparently in Iris itself), and judging the emission look.
@@ -7,8 +9,8 @@
 Jar: `build/libs/spritestream-0.1.0-beta.1+26.3.jar`. Nothing below was run in the game during release prep;
 everything marked **NEW** changed without an in-game check and needs one.
 
-Setup: Prism 26.3 instance, Fabric Loader 0.19.5, Sodium 0.9.3-beta.1 (also try 0.9.2), Continuity 3.0.1,
-Iris 1.12 snapshot (and Iris 1.11.7 from Modrinth for section 3b). Delete `config/spritestream.json` first so the new defaults are used. Keep
+Historical setup used Minecraft 26.3, Fabric Loader 0.19.5, Sodium 0.9.3-beta.1, Continuity 3.0.1,
+Iris 1.12 snapshot (and Iris 1.11.7 for section 3b). Use an isolated dev client for fresh defaults. Keep
 `logs/latest.log` for every run that goes wrong.
 
 ## 1. Startup and fallback

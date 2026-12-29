@@ -1,5 +1,7 @@
 # CurseForge page — SpriteStream
 
+> Archived 26.3 draft. The compatibility claims and filenames below apply to the earlier build.
+
 Prepared against CurseForge's Project Moderation Policies (name, summary, description, avatar, sample images,
 AI-image disclaimer). Nothing has been uploaded.
 

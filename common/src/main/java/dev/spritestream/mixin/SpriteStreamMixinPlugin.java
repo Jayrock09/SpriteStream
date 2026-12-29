@@ -1,6 +1,7 @@
 package dev.spritestream.mixin;
 
 import dev.spritestream.IrisCompat;
+import dev.spritestream.SpriteStreamMod;
 import java.util.List;
 import java.util.Set;
 import org.objectweb.asm.tree.ClassNode;
@@ -34,6 +35,9 @@ public final class SpriteStreamMixinPlugin implements IMixinConfigPlugin {
 
 	@Override
 	public List<String> getMixins() {
+		if (SpriteStreamMod.DISABLED) {
+			return null;
+		}
 		List<String> iris = IrisCompat.mixins();
 		return iris.isEmpty() ? null : iris;
 	}

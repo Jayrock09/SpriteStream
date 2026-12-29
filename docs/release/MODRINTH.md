@@ -1,5 +1,7 @@
 # Modrinth page — SpriteStream
 
+> Archived 26.3 draft. The compatibility claims and filenames below apply to the earlier build.
+
 > **ON HOLD (Nov 2026).** Release target is CurseForge for now (see `CURSEFORGE.md`). Modrinth's content rules
 > (section 6, Aug 2026) do not allow mostly-AI-written projects to be public. Kept for later.
 

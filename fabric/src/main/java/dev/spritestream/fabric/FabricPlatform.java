@@ -31,7 +31,7 @@ public final class FabricPlatform implements Platform {
 	}
 
 	@Override
-	public SpriteResourceLoader spriteLoader(final SpriteLoad load) {
+	public SpriteResourceLoader spriteLoader(final SpriteResourceLoader vanilla, final SpriteLoad load) {
 		return load::load;
 	}
 

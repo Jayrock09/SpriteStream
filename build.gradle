@@ -1,3 +1,6 @@
+import java.nio.file.Files
+import java.nio.file.LinkOption
+
 // Settings shared by the Fabric and NeoForge builds. Each loader's build compiles the code in common/ itself.
 subprojects {
 	version = rootProject.mod_version
@@ -7,4 +10,28 @@ subprojects {
 		it.options.encoding = "UTF-8"
 		it.options.release = 25
 	}
+	if (project.hasProperty("smokeTest")) {
+		apply from: rootProject.file("gradle/smoke.gradle")
+	}
+
+	// Test worlds are edited in place. Check the selected loader's save *before* quick play
+	// opens or upgrades it. DevWorldGuard separately checks the world actually loaded.
+	if (project.hasProperty("testWorld")) {
+		def world = project.property("testWorld").toString()
+		def saves = file("run/saves").toPath()
+		tasks.matching { it.name == "runClient" }.configureEach {
+			doFirst {
+				def save = saves.resolve(world).normalize()
+				if (save.parent != saves || save.fileName.toString() != world ||
+					!Files.isRegularFile(save.resolve(".spritestream-disposable"), LinkOption.NOFOLLOW_LINKS) ||
+					save.toRealPath().parent != saves.toRealPath()) {
+					throw new GradleException("Use a disposable copy in run/saves with a .spritestream-disposable marker.")
+				}
+			}
+		}
+	}
+}
+
+if (["testWorld", "smokeTest", "bench"].count { project.hasProperty(it) } > 1) {
+	throw new GradleException("Run only one of testWorld, smokeTest or bench at a time.")
 }

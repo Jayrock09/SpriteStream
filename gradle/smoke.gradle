@@ -1,0 +1,44 @@
+import java.awt.image.BufferedImage
+import javax.imageio.ImageIO
+
+// Smoke clients use build/smoke exclusively. A synthetic 512x texture exercises the real
+// block atlas loader even on a clean checkout without a user's worlds or resource packs.
+def game = layout.buildDirectory.dir("smoke").get().asFile
+def withIris = project.hasProperty("iris")
+def baseline = project.hasProperty("baseline")
+
+tasks.matching { it.name == "runClient" }.configureEach {
+	doFirst {
+		def pack = new File(game, "resourcepacks/SpriteStreamSmoke")
+		def blocks = new File(pack, "assets/minecraft/textures/block")
+		blocks.mkdirs()
+		new File(pack, "pack.mcmeta").text = '{"pack":{"description":"SpriteStream smoke test","min_format":104,"max_format":104}}'
+		def image = new BufferedImage(512, 512, BufferedImage.TYPE_INT_RGB)
+		for (int y = 0; y < 512; y++) {
+			for (int x = 0; x < 512; x++) {
+				image.setRGB(x, y, ((x ^ y) & 32) == 0 ? 0x167e86 : 0xf8d26e)
+			}
+		}
+		ImageIO.write(image, "png", new File(blocks, "stone.png"))
+		new File(game, "options.txt").text = '''onboardAccessibility:false
+narrator:0
+tutorialStep:none
+soundCategory_master:0.0
+resourcePacks:["vanilla","file/SpriteStreamSmoke"]
+'''
+	}
+	doLast {
+		def log = new File(game, "logs/latest.log").getText("UTF-8")
+		if (!log.contains("Smoke test: mixin audit finished") ||
+			!log.contains("Smoke test: Iris " + (withIris ? "1.12.5" : "none"))) {
+			throw new GradleException("Smoke test did not complete the mixin audit with the expected Iris configuration.")
+		}
+		if (baseline) {
+			if (!log.contains("Smoke test: streaming off") || log.contains("[SpriteStream] Pool ")) {
+				throw new GradleException("Baseline client enabled streaming or allocated a pool.")
+			}
+		} else if (!log.contains("Smoke test: streaming on") || !log.contains("Smoke test: stone source 512x512")) {
+			throw new GradleException("Missing GPU pool or 512x512 block source. Check build/smoke/logs/latest.log.")
+		}
+	}
+}

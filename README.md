@@ -7,9 +7,9 @@
 Development build targeting Minecraft 26.4.1, for **Fabric** and **NeoForge**. Requires **Sodium 0.9.4+**
 (0.9.x). Optional: **Iris 1.12+** for shader packs, **Continuity** for connected textures.
 
-The 26.4.1 build uses Iris 1.12.5, which is published for both loaders and both Minecraft 26.4 patch releases.
-SpriteStream's Iris hook pre-flight is checked against both release jars. Full NeoForge shader-pack rendering still
-needs an in-game test; the previous 26.4/26.3 builds remain separate.
+The 26.4.1 build checks Iris 1.12.5 on both loaders. The Windows Vulkan startup checks passed with
+Sodium alone and with Iris installed. Both loaders registered the test texture and allocated the GPU pool.
+Fabric also passed startup with Iris and Continuity together. Connected-texture visuals still need an in-world check.
 
 Lets huge block texture packs (512x–2048x, including LabPBR packs with POM) run inside a fixed VRAM budget.
 
@@ -32,9 +32,11 @@ Lets huge block texture packs (512x–2048x, including LabPBR packs with POM) ru
   on both Iris's OpenGL and Vulkan backends.
 
 Previous versions were tested on Vulkan with Optimum Realism 512x and Stratum 1024x, without shaders and with
-Bliss (POM on) and Alpha Piscium. The 26.4.1 port needs its own runtime and visual validation.
+Bliss (POM on) and Alpha Piscium. In-world rendering, shader packs and performance still need validation on 26.4.1.
 
 ## Config (`config/spritestream.json`)
+
+The first launch creates this file. Existing files are left intact. Upgrades and value limits apply in memory.
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -86,27 +88,40 @@ it turns itself off instead of crashing the game. It never runs "half on", becau
 resource packs when you toggle shaders, so a shader pack turned on later would be stuck with the 64x base
 textures.
 
-## Build / test
+## Build and test
 
-Needs JDK 25. The code shared by both loaders is in `common/`; `fabric/` and `neoforge/` each compile it into
-their own jar. Sodium comes from CaffeineMC's maven and Iris from Modrinth, so nothing has to be set up by hand.
+Use JDK 25 and the Gradle wrapper. Run `./gradlew build` (`gradlew.bat build` on Windows).
+The Fabric and NeoForge JARs are in `fabric/build/libs` and `neoforge/build/libs`. Each compiles the
+shared sources in `common/`. The shared unit tests run under `:fabric:test`. Gradle resolves Sodium and
+both Iris JARs automatically.
 
+Run one client at a time. These checks open a temporary client under each loader's `build/smoke`,
+load a generated 512×512 stone texture, audit mixins after 120 frames and close without opening a world.
+
+```sh
+./gradlew :fabric:runClient -PsmokeTest
+./gradlew :fabric:runClient -PsmokeTest -Piris
+./gradlew :neoforge:runClient -PsmokeTest
+./gradlew :neoforge:runClient -PsmokeTest -Piris
 ```
-gradlew build                                              # both jars: fabric/build/libs and neoforge/build/libs
-gradlew :fabric:runClient -PtestWorld="<world in run/saves>"  # automated A/B screenshots into run/spritestream-test
-gradlew :fabric:runClient -Piris -PtestWorld="<world>"        # same, with Iris (shader pack set in run/config/iris.properties)
-gradlew :fabric:runClient -Pbaseline -PtestWorld="<world>"    # SpriteStream disabled, for comparisons
-gradlew :neoforge:runClient                                 # NeoForge dev client (-PtestWorld, -Pbaseline, -PsmokeTest work too)
-gradlew :fabric:runClient -PsmokeTest                       # draws 120 frames, checks every mixin applies, then quits
-gradlew :neoforge:runClient -PsmokeTest -Piris              # also loads the actual NeoForge Iris release
-gradlew :fabric:runClient -PsmokeTest -Piris                # same check on Fabric with Iris
-```
 
-The test runs expect a world in `run/saves` and packs in `run/resourcepacks` / `run/shaderpacks`; those are
-not part of the repository.
+Add `-Pbaseline` to verify streaming stays off and no pool is allocated. The GitHub workflow builds both
+loaders and runs the four startup checks with software rendering. It does not distribute JARs.
 
-GitHub Actions builds both jars and runs the tests on every push, then starts each loader's client on a
-software renderer with `-PsmokeTest`, so a mixin that no longer fits fails the check.
+### In-game checks
+
+Start `:fabric:runClient` or `:neoforge:runClient` without `-PsmokeTest` for normal play in
+`fabric/run` or `neoforge/run`. Use `-Piris` for Iris and `-Pcontinuity` for Continuity on Fabric.
+Place test packs in the corresponding `resourcepacks` and `shaderpacks` directories.
+
+**The screenshot harness changes blocks and freezes time.** Use a disposable world copy in the loader's
+`run/saves` directory and create an empty file named `.spritestream-disposable` inside that copy.
+Then add `-PtestWorld="Name of copy"`. Screenshots go to `run/spritestream-test` under that loader.
+
+On Windows, run `tools/bench.sh` from Git Bash. It copies the seed world from `run-server/bench`, settings
+and selected packs from `fabric/run` into a fresh `fabric/run/benchmarks/bench-*` directory. Each copy
+uses additional disk space. Start with `tools/bench.sh survey vanilla off`, then set `SPOTS` to the
+printed run directory's `spritestream-bench/spots.txt` for comparable runs.
 
 ## License
 

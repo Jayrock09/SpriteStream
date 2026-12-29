@@ -1,6 +1,7 @@
 package dev.spritestream;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 
 /**
@@ -28,7 +29,13 @@ public final class SmokeTest {
 		} catch (Throwable t) {
 			SpriteStreamMod.LOGGER.error("[SpriteStream] Smoke test: mixin audit failed", t);
 		}
-		SpriteStreamMod.LOGGER.info("[SpriteStream] Smoke test: streaming {}", SpriteStreamMod.shouldStream() ? "on" : "off");
+		SpriteStreamMod.LOGGER.info("[SpriteStream] Smoke test: Iris {}", IrisCompat.installedVersion());
+		BaseAtlasLoader.Source stone = BaseAtlasLoader.sources().get(Identifier.withDefaultNamespace("block/stone"));
+		if (stone != null) {
+			SpriteStreamMod.LOGGER.info("[SpriteStream] Smoke test: stone source {}x{}", stone.width(), stone.height());
+		}
+		SpriteStreamMod.LOGGER.info("[SpriteStream] Smoke test: streaming {}",
+			BaseAtlasLoader.isActive() && StreamManager.hasPool() ? "on" : "off");
 		minecraft.stop();
 	}
 }

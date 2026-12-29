@@ -1,5 +1,6 @@
 package dev.spritestream.mixin;
 
+import dev.spritestream.BaseAtlasLoader;
 import dev.spritestream.StreamManager;
 import net.minecraft.client.renderer.texture.SpriteLoader;
 import net.minecraft.client.renderer.texture.TextureAtlas;
@@ -21,7 +22,7 @@ public abstract class TextureAtlasMixin {
 	@SuppressWarnings("deprecation")
 	@Inject(method = "upload", at = @At("TAIL"))
 	private void spritestream$onUpload(final SpriteLoader.Preparations preparations, final CallbackInfo ci) {
-		if (TextureAtlas.LOCATION_BLOCKS.equals(this.location)) {
+		if (BaseAtlasLoader.isActive() && TextureAtlas.LOCATION_BLOCKS.equals(this.location)) {
 			StreamManager.get().onBlockAtlasUploaded(preparations);
 		}
 	}
