@@ -51,9 +51,23 @@ its configure button. Mod Menu is optional for gameplay.
   detail. Its lowest option is 128× or double the minimum, whichever is higher. Neither setting
   upscales smaller source images.
 
-**Save** applies detail distance, fade and logging immediately. **Restart Minecraft** to apply pool
-budget or resolution changes. **Defaults** resets only the six visible controls. **Cancel** or
-**Esc** discards edits. Hover or focus a control for more information.
+Open **Filtering & speed** to adjust streamed block colours up close.
+
+| Close-up filter | Appearance |
+|---|---|
+| Sharp (default) | Keeps crisp centres and blends edges to reduce shimmer. Preserves the previous look. |
+| Off | Samples a single texel. Try this first if a 128× or 256× pack looks blurry. Edges can shimmer in motion. |
+| Smooth | Uses bilinear blending for softer transitions between texture pixels. |
+| Auto | Uses Off through 256× and Smooth from 512×, based on each texture's current streamed resolution. |
+
+These modes work without a shader pack. Distant mipmaps, normal and specular maps, and shader pack
+temporal anti-aliasing (TAA) are unaffected. **Anisotropy** helps angled surfaces stay clear.
+**Animated** caps eligible animated texture frames outside the pool. **Upload** limits texture
+transfers per frame. **Detail hold** sets how long recent views influence streaming priority.
+
+**Save** keeps edits from both pages. **Restart Minecraft** to apply starred controls (budget,
+resolutions and anisotropy). Other changes apply on save. **Defaults** resets only the current
+page. **Cancel** or **Esc** discards edits on both pages. Hover or focus a control for more information.
 
 First launch creates the file. Saving updates only changed fields and retains unknown settings.
 If the file is invalid, newer than this build, or changed while the screen was open, the editor
@@ -65,6 +79,8 @@ refuses to overwrite it. Manual JSON edits take effect at startup.
 | `maxResolution` | 2048 | Largest pool block |
 | `vramBudgetMiB` | 2560 | Pool limit shared by all planes (three with a shader pack). Actual allocation depends on texture size limits and alignment. |
 | `qualityBias` | 1.0 | Target texels per screen pixel. Lower values request less detail while keeping the same pool allocation. |
+| `closeUpFilter` | `SHARP` | Streamed colour magnification. Options are `SHARP`, `OFF`, `SMOOTH` and `AUTO`. |
+| `anisotropy` | 16 | Maximum anisotropic filtering for streamed colour. 1 disables it. Limited by the GPU. |
 | `otherAtlasResolution` | 256 | Cap for item/particle/chest/etc. atlases (0 = off; GUI is never capped) |
 | `animatedResolution` | 256 | Cap for animated textures (these are not streamed) |
 | `probeColumns` / `probeRows` | 64 / 36 | Probe ray grid (jittered 4×4 over 16 frames) |
@@ -133,7 +149,8 @@ Add `-PtestSettings` to a smoke run to exercise the loader's configuration menu,
 Cancel, Save and reopening. It uses a disposable config under `build/smoke-settings` and includes
 Mod Menu on Fabric. To check a local resource pack, place its ZIP in that loader's
 `build/smoke-settings/resourcepacks` folder and add e.g. `-PsmokePack=Stratum512.zip -PsmokeSize=512`.
-The check verifies which pack supplied stone and its original pixel dimensions (512, 1024 or 2048).
+The check verifies which pack supplied stone and its original pixel dimensions (256, 512, 1024 or 2048).
+Use `-PsmokeSize=256` alone with the smoke flags to generate a 256× test texture.
 Use `-Pmodmenu` to include Mod Menu in a normal Fabric development launch.
 
 ### In-game checks

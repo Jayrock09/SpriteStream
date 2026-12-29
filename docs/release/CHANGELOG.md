@@ -3,6 +3,8 @@
 ## 0.2.0-beta.1+26.4.1 (not released)
 
 ### Settings
+- Filtering & speed adds sharp, unfiltered, smooth and automatic close-up sampling. Auto keeps 256× and lower tiers crisp and smooths larger tiers.
+- Adjust anisotropy, animated texture resolution, uploads per frame and how long recently seen textures keep priority. Starred settings require restarting Minecraft.
 - Configure SpriteStream through NeoForge's Mods list or Fabric's optional Mod Menu.
 - Preview estimated pool VRAM with shaders on and off. Large budget or minimum resolution increases require confirmation.
 - Detail distance, fade and logging apply on Save. Restart Minecraft for pool budget and resolution changes.

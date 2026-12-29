@@ -45,11 +45,30 @@ public final class SettingsSmoke implements Runnable {
 					if (!(game.gui.screen() instanceof SpriteStreamSettingsScreen)) throw new AssertionError("Wrong screen");
 					Screenshot.grab(game.gameDirectory, "settings.png", game.gameRenderer.mainRenderTarget(), 1, message -> {});
 				}
-				case 24 -> {
+				case 16 -> {
+					click(widget(Button.class, "Filtering"));
+					for (String mode : new String[]{"Sharp", "Off", "Smooth"}) {
+						Button filter = widget(Button.class, "Close-up filter");
+						if (!filter.getMessage().getString().endsWith(mode)) throw new AssertionError("Filter " + mode);
+						click(filter);
+					}
+				}
+				case 26 -> {
+					if (!widget(Button.class, "Close-up filter").getMessage().getString().endsWith("Auto")) throw new AssertionError("Auto");
+					Screenshot.grab(game.gameDirectory, "filtering.png", game.gameRenderer.mainRenderTarget(), 1, message -> {});
+				}
+				case 34 -> {
+					click(widget(Button.class, "Defaults"));
+					if (!widget(Button.class, "Close-up filter").getMessage().getString().endsWith("Sharp")) throw new AssertionError("Default filter");
+					click(widget(Button.class, "<"));
 					var path = SpriteStreamConfig.path();
 					var original = Files.readString(path);
 					widget(EditBox.class, "").setValue("0");
 					if (widget(Button.class, "Save").active) throw new AssertionError("Invalid budget accepted");
+					click(widget(Button.class, "Filtering"));
+					click(widget(Button.class, "Close-up filter"));
+					if (widget(Button.class, "Save").active) throw new AssertionError("Invalid budget across pages");
+					click(widget(Button.class, "<"));
 					widget(EditBox.class, "").setValue("8192");
 					click(widget(Button.class, "Save"));
 					if (!(game.gui.screen() instanceof net.minecraft.client.gui.screens.ConfirmScreen)) throw new AssertionError("Missing warning");
@@ -65,9 +84,19 @@ public final class SettingsSmoke implements Runnable {
 					widget(EditBox.class, "").setValue(String.valueOf(budget));
 					click(widget(AbstractSliderButton.class, "Detail distance"));
 					click(widget(Button.class, "Minimum"));
+					click(widget(Button.class, "Filtering"));
+					for (String name : new String[]{"Close-up filter", "Anisotropy", "Animated", "Upload", "Detail hold"}) {
+						click(widget(Button.class, name));
+					}
 					click(widget(Button.class, "Save"));
 					if (game.gui.screen() != parent) throw new AssertionError("Save or return failed");
 					var saved = SpriteStreamConfig.readForEditing(path);
+					var live = SpriteStreamMod.config;
+					if (saved.closeUpFilter != SpriteStreamConfig.CloseUpFilter.OFF || live.closeUpFilter != saved.closeUpFilter ||
+						saved.anisotropy != 1 || live.anisotropy != active.anisotropy || saved.animatedResolution != 128 ||
+						live.animatedResolution != active.animatedResolution || saved.uploadMiBPerFrame != 32 ||
+						live.uploadMiBPerFrame != saved.uploadMiBPerFrame || saved.evictDelaySeconds != 5 ||
+						live.evictDelaySeconds != saved.evictDelaySeconds) throw new AssertionError("Filtering or speed settings");
 					if (saved.baseResolution == active.baseResolution || saved.vramBudgetMiB != budget ||
 						saved.qualityBias != SpriteStreamMod.config.qualityBias || saved.qualityBias == active.qualityBias ||
 						active.baseResolution != SpriteStreamMod.config.baseResolution || active.vramBudgetMiB != SpriteStreamMod.config.vramBudgetMiB) {
@@ -76,6 +105,8 @@ public final class SettingsSmoke implements Runnable {
 					parent.onClose();
 					parent = SettingsMenu.open(game);
 					if (!widget(EditBox.class, "").getValue().equals(String.valueOf(budget))) throw new AssertionError("Reopen");
+					click(widget(Button.class, "Filtering"));
+					if (!widget(Button.class, "Close-up filter").getMessage().getString().endsWith("Off")) throw new AssertionError("Saved filter");
 					game.gui.screen().onClose();
 					SpriteStreamMod.LOGGER.info("[SpriteStream] Smoke test: settings passed");
 					game.stop();

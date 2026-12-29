@@ -39,6 +39,24 @@ public final class SpriteStreamConfig {
 	public int vramBudgetMiB = 2560;
 	/** Texels per screen pixel to aim for. 1.0 = one texel per pixel; lower trades sharpness for memory. */
 	public float qualityBias = 1.0F;
+	/** Magnification only. AUTO follows the actual streamed tier, including in mixed packs. */
+	public enum CloseUpFilter {
+		SHARP, OFF, SMOOTH, AUTO;
+
+		/** Sprite table code used by ShaderPatch. Zero preserves the original sharp sampling path. */
+		float shaderCode(int resolution) {
+			return switch (this) {
+				case SHARP -> 0.0F;
+				case OFF -> -1.0F;
+				case SMOOTH -> 1.0F;
+				case AUTO -> resolution <= 256 ? -1.0F : 1.0F;
+			};
+		}
+	}
+
+	public CloseUpFilter closeUpFilter = CloseUpFilter.SHARP;
+	/** Maximum anisotropy on streamed colour, capped by the GPU. */
+	public int anisotropy = 16;
 	/** Screen probe grid. More rays catch smaller objects; cost is on the render thread. */
 	public int probeColumns = 64;
 	public int probeRows = 36;
@@ -127,6 +145,10 @@ public final class SpriteStreamConfig {
 				output.add(setting.getKey(), setting.getValue());
 			}
 		}
+		// An explicit 128× choice in an older file must survive the old-default migration.
+		if (original.animatedResolution != normalized.animatedResolution) {
+			output.addProperty("configVersion", CURRENT_VERSION);
+		}
 
 		Path directory = path.toAbsolutePath().getParent();
 		Files.createDirectories(directory);
@@ -198,6 +220,8 @@ public final class SpriteStreamConfig {
 		this.maxResolution = Integer.highestOneBit(Math.clamp(this.maxResolution, this.baseResolution * 2, 4096));
 		this.vramBudgetMiB = Math.clamp(this.vramBudgetMiB, 128, 65536);
 		this.qualityBias = Math.clamp(this.qualityBias, 0.1F, 4.0F);
+		if (this.closeUpFilter == null) this.closeUpFilter = CloseUpFilter.SHARP;
+		this.anisotropy = Integer.highestOneBit(Math.clamp(this.anisotropy, 1, 16));
 		this.probeColumns = Math.clamp(this.probeColumns, 8, 256);
 		this.probeRows = Math.clamp(this.probeRows, 8, 256);
 		this.uploadMiBPerFrame = Math.clamp(this.uploadMiBPerFrame, 1, 512);

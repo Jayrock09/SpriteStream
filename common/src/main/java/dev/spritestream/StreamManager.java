@@ -92,6 +92,7 @@ public final class StreamManager {
 	private @Nullable ByteBuffer tableMirror;
 	private int tableRows;
 	private boolean tableDirty;
+	private SpriteStreamConfig.CloseUpFilter tableFilter = SpriteStreamMod.config.closeUpFilter;
 	private @Nullable GpuSampler poolSampler;
 	private @Nullable GpuSampler pbrSampler;
 	private @Nullable GpuSampler nearestSampler;
@@ -317,7 +318,7 @@ public final class StreamManager {
 
 	/**
 	 * Table layout, four RGBA32F texels per sprite:
-	 * [u0 v0 u1 v1] [resident, pageU, pageV, fade] [extentU, extentV, 1/W, 1/H] [maxLod, hasNormal, hasSpecular, 0].
+	 * [u0 v0 u1 v1] [resident, pageU, pageV, fade] [extentU, extentV, 1/W, 1/H] [maxLod, hasNormal, hasSpecular, filter].
 	 */
 	private void writeTableEntry(final int id, final StreamedSprite s) {
 		ByteBuffer buf = this.tableMirror;
@@ -346,7 +347,7 @@ public final class StreamManager {
 		buf.putFloat(base + 48, maxLod)
 			.putFloat(base + 52, pbr && s.normalResource != null ? 1.0F : 0.0F)
 			.putFloat(base + 56, pbr && s.specularResource != null ? 1.0F : 0.0F)
-			.putFloat(base + 60, 0.0F);
+			.putFloat(base + 60, tableFilter.shaderCode(s.residentResolution));
 	}
 
 	private void ensureCommonResources() {
@@ -364,7 +365,8 @@ public final class StreamManager {
 		} finally {
 			MemoryUtil.memFree(zero);
 		}
-		int anisotropy = SpriteStreamMod.DEBUG.contains("aniso1") ? 1 : Math.max(1, Math.min(16, device.getDeviceInfo().limits().maxAnisotropy()));
+		int anisotropy = SpriteStreamMod.DEBUG.contains("aniso1") ? 1
+			: Math.max(1, Math.min(SpriteStreamMod.config.anisotropy, device.getDeviceInfo().limits().maxAnisotropy()));
 		this.poolSampler = device.createSampler(
 			AddressMode.CLAMP_TO_EDGE, AddressMode.CLAMP_TO_EDGE, FilterMode.LINEAR, FilterMode.LINEAR, anisotropy, OptionalDouble.empty()
 		);
@@ -392,6 +394,16 @@ public final class StreamManager {
 		Minecraft minecraft = Minecraft.getInstance();
 		SpriteStreamConfig config = SpriteStreamMod.config;
 		long now = System.nanoTime();
+
+		// Refresh existing residents as well as future uploads. No pool or shader rebuild needed.
+		if (tableFilter != config.closeUpFilter) {
+			tableFilter = config.closeUpFilter;
+			for (int i = 1; i < this.sprites.length; i++) {
+				StreamedSprite sprite = this.sprites[i];
+				if (sprite.residentResolution > 0) this.writeTableEntry(i, sprite);
+			}
+			this.tableDirty = true;
+		}
 
 		// Normal and specular planes only cost VRAM while a shader pack can read them.
 		if (this.frame % PBR_CHECK_INTERVAL_FRAMES == 0 && this.sprites.length > 1) {

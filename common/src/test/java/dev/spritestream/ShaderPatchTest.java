@@ -91,6 +91,15 @@ class ShaderPatchTest {
 	}
 
 	@Test
+	void exactColourSamplingOnlyAppliesToMagnification() {
+		String shader = patched();
+		assertTrue(shader.contains("plane == 0 && lod <= 0.0 && ss_mInfo.w < 0.0"));
+		assertTrue(shader.contains("if (plane == 0 && info.w == 0.0)"));
+		assertTrue(shader.contains("texelFetch(imageSampler"));
+		assertTrue(shader.contains("ss_point(ss_Color, puv) : textureLod(ss_Color, puv, lod)"));
+	}
+
+	@Test
 	void sodiumTerrainShaderIsRecognised() throws java.io.IOException {
 		String sodium;
 		try (var in = ShaderPatchTest.class.getClassLoader().getResourceAsStream("assets/sodium/shaders/blocks/block_layer_opaque.fsh")) {
@@ -99,6 +108,7 @@ class ShaderPatchTest {
 		}
 		String out = ShaderPatch.patchSodiumFragment(sodium);
 		assertTrue(out.contains("vec4 color = ss_apply("), out);
+		assertTrue(out.contains("ss_nearest(0, lod) ? ss_point(ss_Color, puv) : textureGrad(ss_Color, puv, pdx, pdy)"));
 		assertTrue(out.indexOf("uniform sampler2D ss_IdMap;") > out.indexOf("uniform sampler2D u_BlockTex;"), out);
 		assertEquals(out, ShaderPatch.patchSodiumFragment(out));
 	}

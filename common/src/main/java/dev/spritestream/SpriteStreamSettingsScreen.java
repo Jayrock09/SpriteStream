@@ -26,6 +26,7 @@ public final class SpriteStreamSettingsScreen extends Screen {
 	private boolean budgetValid = true;
 	private @Nullable String readError;
 	private boolean saveFailed;
+	private boolean advanced;
 	private int left, top, span;
 	private EditBox budget;
 	private Button maximum;
@@ -68,6 +69,17 @@ public final class SpriteStreamSettingsScreen extends Screen {
 
 		int right = left + span;
 		int half = (span - 6) / 2;
+		button(label(advanced ? "back" : "advanced"), "pages.tip", right - 142, 0, 142, b -> {
+			advanced = !advanced;
+			rebuildWidgets();
+		});
+		if (advanced) addAdvanced(right, half);
+		else addStreaming(right, half);
+		addActions(right);
+		refresh();
+	}
+
+	private void addStreaming(int right, int half) {
 		button(Component.literal("−"), "less", right - 132, 24, 24, b -> adjustBudget(-256));
 		budget = addRenderableWidget(new EditBox(font, right - 104, top + 24, 76, 20, label("budget")));
 		budget.setCentered(true);
@@ -104,17 +116,66 @@ public final class SpriteStreamSettingsScreen extends Screen {
 			refresh();
 		});
 
+	}
+
+	private Component filterText() {
+		return label("filter", label("filter." + draft.closeUpFilter.name()));
+	}
+
+	private static int nextStep(float current, int... steps) {
+		for (int step : steps) if (current < step) return step;
+		return steps[0];
+	}
+
+	private void addAdvanced(int right, int half) {
+		button(filterText(), "filter.tip", left, 24, span, b -> {
+			var modes = SpriteStreamConfig.CloseUpFilter.values();
+			draft.closeUpFilter = modes[(draft.closeUpFilter.ordinal() + 1) % modes.length];
+			b.setMessage(filterText());
+			refresh();
+		});
+		button(label("anisotropy", draft.anisotropy), "anisotropy.tip", left, 49, half, b -> {
+			draft.anisotropy = nextStep(draft.anisotropy, 1, 2, 4, 8, 16);
+			b.setMessage(label("anisotropy", draft.anisotropy));
+			refresh();
+		});
+		button(label("animated", draft.animatedResolution), "animated.tip", right - half, 49, half, b -> {
+			draft.animatedResolution = nextStep(draft.animatedResolution, 16, 32, 64, 128, 256, 512, 1024);
+			b.setMessage(label("animated", draft.animatedResolution));
+			refresh();
+		});
+		button(label("upload", draft.uploadMiBPerFrame), "upload.tip", left, 74, half, b -> {
+			draft.uploadMiBPerFrame = nextStep(draft.uploadMiBPerFrame, 1, 4, 8, 16, 24, 32, 48, 64, 96, 128);
+			b.setMessage(label("upload", draft.uploadMiBPerFrame));
+			refresh();
+		});
+		button(label("hold", draft.evictDelaySeconds), "hold.tip", right - half, 74, half, b -> {
+			draft.evictDelaySeconds = nextStep(draft.evictDelaySeconds, 0, 1, 2, 3, 5, 10, 15, 30, 60);
+			b.setMessage(label("hold", draft.evictDelaySeconds));
+			refresh();
+		});
+	}
+
+	private void addActions(int right) {
 		int third = (span - 12) / 3;
 		button(label("defaults"), "defaults.tip", left, 206, third, b -> {
 			SpriteStreamConfig defaults = SpriteStreamConfig.defaults();
-			draft.vramBudgetMiB = defaults.vramBudgetMiB;
-			draft.baseResolution = defaults.baseResolution;
-			draft.maxResolution = defaults.maxResolution;
-			draft.qualityBias = defaults.qualityBias;
-			draft.fadeSeconds = defaults.fadeSeconds;
-			draft.logStats = defaults.logStats;
-			budgetText = Integer.toString(draft.vramBudgetMiB);
-			budgetValid = true;
+			if (advanced) {
+				draft.closeUpFilter = defaults.closeUpFilter;
+				draft.anisotropy = defaults.anisotropy;
+				draft.animatedResolution = defaults.animatedResolution;
+				draft.uploadMiBPerFrame = defaults.uploadMiBPerFrame;
+				draft.evictDelaySeconds = defaults.evictDelaySeconds;
+			} else {
+				draft.vramBudgetMiB = defaults.vramBudgetMiB;
+				draft.baseResolution = defaults.baseResolution;
+				draft.maxResolution = defaults.maxResolution;
+				draft.qualityBias = defaults.qualityBias;
+				draft.fadeSeconds = defaults.fadeSeconds;
+				draft.logStats = defaults.logStats;
+				budgetText = Integer.toString(draft.vramBudgetMiB);
+				budgetValid = true;
+			}
 			rebuildWidgets();
 		});
 		addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, b -> onClose())
@@ -129,7 +190,6 @@ public final class SpriteStreamSettingsScreen extends Screen {
 				saveChanges();
 			}
 		});
-		refresh();
 	}
 
 	private int smallestTier() {
@@ -152,16 +212,20 @@ public final class SpriteStreamSettingsScreen extends Screen {
 
 	private boolean largeIncrease() {
 		return (draft.vramBudgetMiB > 4096 && draft.vramBudgetMiB > original.vramBudgetMiB)
+			|| (draft.animatedResolution > 256 && draft.animatedResolution > original.animatedResolution)
 			|| (draft.baseResolution >= 128 && draft.baseResolution > original.baseResolution);
 	}
 
-	private static boolean differentPool(SpriteStreamConfig a, SpriteStreamConfig b) {
-		return a.vramBudgetMiB != b.vramBudgetMiB || a.baseResolution != b.baseResolution || a.maxResolution != b.maxResolution;
+	private static boolean requiresRestart(SpriteStreamConfig a, SpriteStreamConfig b) {
+		return a.vramBudgetMiB != b.vramBudgetMiB || a.baseResolution != b.baseResolution || a.maxResolution != b.maxResolution
+			|| a.anisotropy != b.anisotropy || a.animatedResolution != b.animatedResolution;
 	}
 
 	private void refresh() {
-		budget.setTextColor(budgetValid ? 0xffffffff : 0xffff8888);
-		save.active = budgetValid && (differentPool(original, draft) || original.qualityBias != draft.qualityBias
+		if (!advanced) budget.setTextColor(budgetValid ? 0xffffffff : 0xffff8888);
+		save.active = budgetValid && (requiresRestart(original, draft) || original.qualityBias != draft.qualityBias
+			|| original.closeUpFilter != draft.closeUpFilter || original.uploadMiBPerFrame != draft.uploadMiBPerFrame
+			|| original.evictDelaySeconds != draft.evictDelaySeconds
 			|| original.fadeSeconds != draft.fadeSeconds || original.logStats != draft.logStats);
 	}
 
@@ -178,6 +242,9 @@ public final class SpriteStreamSettingsScreen extends Screen {
 		if (original.qualityBias != draft.qualityBias) SpriteStreamMod.config.qualityBias = draft.qualityBias;
 		if (original.fadeSeconds != draft.fadeSeconds) SpriteStreamMod.config.fadeSeconds = draft.fadeSeconds;
 		if (original.logStats != draft.logStats) SpriteStreamMod.config.logStats = draft.logStats;
+		if (original.closeUpFilter != draft.closeUpFilter) SpriteStreamMod.config.closeUpFilter = draft.closeUpFilter;
+		if (original.uploadMiBPerFrame != draft.uploadMiBPerFrame) SpriteStreamMod.config.uploadMiBPerFrame = draft.uploadMiBPerFrame;
+		if (original.evictDelaySeconds != draft.evictDelaySeconds) SpriteStreamMod.config.evictDelaySeconds = draft.evictDelaySeconds;
 		onClose();
 	}
 
@@ -197,20 +264,22 @@ public final class SpriteStreamSettingsScreen extends Screen {
 		int right = left + span;
 		g.fill(left - 7, top - 6, right + 7, top + 232, 0xe2101820);
 		g.fill(left - 7, top - 6, right + 7, top - 4, ACCENT);
-		g.text(font, title, left, top + 4, ACCENT);
-		Component subtitle = label("subtitle");
-		g.text(font, subtitle, right - font.width(subtitle), top + 4, MUTED);
+		g.text(font, title, left, top + 6, ACCENT);
 		if (readError != null) {
 			g.centeredText(font, label("readError"), width / 2, top + 70, WARN);
 			g.textWithWordWrap(font, Component.literal(readError), left, top + 90, span, 0xffffffff);
 		} else {
-			g.text(font, label("budget"), left, top + 30, 0xffffffff);
+			if (advanced) {
+				g.centeredText(font, label("filter." + draft.closeUpFilter.name() + ".hint"), width / 2, top + 104, ACCENT);
+			} else {
+				g.text(font, label("budget"), left, top + 30, 0xffffffff);
+			}
 			g.fill(left, top + 125, right, top + 176, 0xff1d3039);
 			g.centeredText(font, label("estimate"), width / 2, top + 131, ACCENT);
 			g.centeredText(font, label("off", estimate(1)), left + span / 4, top + 145, 0xffffffff);
 			g.centeredText(font, label("on", estimate(3)), right - span / 4, top + 145, 0xffffffff);
 			g.centeredText(font, label("total"), width / 2, top + 159, MUTED);
-			boolean pending = differentPool(original, SpriteStreamMod.config);
+			boolean pending = requiresRestart(original, SpriteStreamMod.config);
 			g.centeredText(font, label(pending ? "pending" : "restart"), width / 2, top + 181, pending ? WARN : MUTED);
 			String warning = saveFailed ? "writeError" : !budgetValid ? "budget.invalid" : largeIncrease() ? "large" : null;
 			g.centeredText(font, label(warning == null ? "hint" : warning), width / 2, top + 193, warning == null ? MUTED : WARN);

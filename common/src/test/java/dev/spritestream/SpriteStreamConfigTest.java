@@ -15,6 +15,40 @@ import org.junit.jupiter.api.io.TempDir;
 
 class SpriteStreamConfigTest {
 	@Test
+	void closeUpFilteringUsesActualStreamedTier() {
+		var mode = SpriteStreamConfig.CloseUpFilter.AUTO;
+		assertEquals(-1.0F, mode.shaderCode(128));
+		assertEquals(-1.0F, mode.shaderCode(256));
+		assertEquals(1.0F, mode.shaderCode(512));
+		assertEquals(1.0F, mode.shaderCode(2048));
+		assertEquals(0.0F, SpriteStreamConfig.fromJson("{}").closeUpFilter.shaderCode(256));
+		assertEquals(-1.0F, SpriteStreamConfig.CloseUpFilter.OFF.shaderCode(2048));
+		assertEquals(1.0F, SpriteStreamConfig.CloseUpFilter.SMOOTH.shaderCode(256));
+		assertEquals(16, SpriteStreamConfig.defaults().anisotropy);
+		assertEquals(1, SpriteStreamConfig.fromJson("{\"anisotropy\":0}").anisotropy);
+		assertEquals(8, SpriteStreamConfig.fromJson("{\"anisotropy\":15}").anisotropy);
+		assertEquals(16, SpriteStreamConfig.fromJson("{\"anisotropy\":32}").anisotropy);
+	}
+
+	@Test
+	void explicitAnimatedCapAndFilteringSurviveLegacyMigration(@TempDir Path temp) throws IOException {
+		Path path = temp.resolve("spritestream.json");
+		Files.writeString(path, "{\"animatedResolution\":128,\"custom\":true}");
+		var original = SpriteStreamConfig.readForEditing(path);
+		assertEquals(256, original.animatedResolution);
+		var edit = original.copy();
+		edit.closeUpFilter = SpriteStreamConfig.CloseUpFilter.AUTO;
+		edit.animatedResolution = 128;
+		edit.anisotropy = 4;
+		SpriteStreamConfig.saveEdits(path, original, edit);
+		var saved = SpriteStreamConfig.load(path);
+		assertEquals(128, saved.animatedResolution);
+		assertEquals(4, saved.anisotropy);
+		assertEquals(edit.closeUpFilter, saved.closeUpFilter);
+		assertEquals(true, JsonParser.parseString(Files.readString(path)).getAsJsonObject().get("custom").getAsBoolean());
+	}
+
+	@Test
 	void editsRoundTripWithoutChangingAnOpenSnapshot(@TempDir Path temp) throws IOException {
 		Path path = temp.resolve("config/spritestream.json");
 		SpriteStreamConfig original = SpriteStreamConfig.readForEditing(path);

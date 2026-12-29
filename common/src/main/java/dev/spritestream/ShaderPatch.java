@@ -108,8 +108,8 @@ public final class ShaderPatch {
 		    // Keep the filter inside this block so neighbouring blocks never bleed in.
 		    vec2 inset = min(0.5 * exp2(max(ceil(lod), 0.0)) * ext.zw, ext.xy * 0.5);
 		    puv = slot.yz + clamp((uv - rect.xy) * scale, inset, ext.xy - inset);
-		    // Colour is magnified sharply, like the original texture; normal/specular use an unfiltered sampler.
-		    if (plane == 0) {
+		    // info.w: zero = sharp edges, positive = bilinear, negative = exact level-zero texel below.
+		    if (plane == 0 && info.w == 0.0) {
 		        if (explicitLod >= 0.0) {
 		            if (lod <= 0.0) puv = (floor(puv / ext.zw) + 0.5) * ext.zw;
 		        } else if (lod < 0.0) {
@@ -119,6 +119,15 @@ public final class ShaderPatch {
 		    fade = slot.w;
 		    return true;
 		}
+
+		// Unfiltered colour close up. Keep the original mip and anisotropic sampling at a distance.
+		bool ss_nearest(int plane, float lod) {
+		    return plane == 0 && lod <= 0.0 && ss_mInfo.w < 0.0;
+		}
+
+		vec4 ss_point(sampler2D imageSampler, vec2 puv) {
+		    return texelFetch(imageSampler, ivec2(puv * vec2(textureSize(imageSampler, 0))), 0);
+		}
 		""";
 
 	private static final String PLANE_TEMPLATE = """
@@ -126,7 +135,8 @@ public final class ShaderPatch {
 		    vec4 base = textureGrad($B, uv, dx, dy);
 		    vec2 puv; vec2 pdx; vec2 pdy; float lod; float fade;
 		    if (!ss_resolve($K, uv, dx, dy, -1.0, puv, pdx, pdy, lod, fade)) return base;
-		    return mix(base, textureGrad($P, puv, pdx, pdy), fade);
+		    vec4 detail = ss_nearest($K, lod) ? ss_point($P, puv) : textureGrad($P, puv, pdx, pdy);
+		    return mix(base, detail, fade);
 		}
 		vec4 ss_tex_$S(vec2 uv) {
 		    return ss_grad_$S(uv, dFdx(uv), dFdy(uv));
@@ -139,7 +149,8 @@ public final class ShaderPatch {
 		    vec4 base = textureLod($B, uv, level);
 		    vec2 puv; vec2 pdx; vec2 pdy; float lod; float fade;
 		    if (!ss_resolve($K, uv, vec2(0.0), vec2(0.0), max(level, 0.0), puv, pdx, pdy, lod, fade)) return base;
-		    return mix(base, textureLod($P, puv, lod), fade);
+		    vec4 detail = ss_nearest($K, lod) ? ss_point($P, puv) : textureLod($P, puv, lod);
+		    return mix(base, detail, fade);
 		}
 		""";
 
@@ -182,7 +193,8 @@ public final class ShaderPatch {
 			    vec2 dy = dFdy(uv);
 			    vec2 puv; vec2 pdx; vec2 pdy; float lod; float fade;
 			    if (!ss_resolve(0, uv, dx, dy, -1.0, puv, pdx, pdy, lod, fade)) return baseColor;
-			    return mix(baseColor, textureGrad(ss_Color, puv, pdx, pdy), fade);
+			    vec4 detail = ss_nearest(0, lod) ? ss_point(ss_Color, puv) : textureGrad(ss_Color, puv, pdx, pdy);
+			    return mix(baseColor, detail, fade);
 			}
 			""";
 		int insertAt = sampled.indexOf(SODIUM_ANCHOR) + SODIUM_ANCHOR.length();

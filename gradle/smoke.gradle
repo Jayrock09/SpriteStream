@@ -11,7 +11,7 @@ def testSettings = project.hasProperty("testSettings")
 // successful synthetic stone lookup cannot mask a failed real resource pack load.
 def packName = project.findProperty("smokePack")
 def size = project.findProperty("smokeSize") ?: "512"
-if (packName && (baseline || !(packName ==~ /[A-Za-z0-9_-]+\.zip/) || !(size ==~ /512|1024|2048/))) {
+if (!(size ==~ /256|512|1024|2048/) || (packName && (baseline || !(packName ==~ /[A-Za-z0-9_-]+\.zip/)))) {
 	throw new GradleException("Use a staged ZIP name and a supported stone size with streaming enabled.")
 }
 if (testSettings) {
@@ -40,7 +40,7 @@ tasks.matching { it.name == "runClient" }.configureEach {
 		if (packName) {
 			if (!new File(game, "resourcepacks/${packName}").isFile()) throw new GradleException("Missing staged pack")
 		} else {
-			generatePack(game)
+			generatePack(game, size.toInteger())
 		}
 		def selected = packName ?: "SpriteStreamSmoke"
 		new File(game, "options.txt").text = """onboardAccessibility:false
@@ -68,14 +68,14 @@ resourcePacks:["vanilla","file/${selected}"]
 	}
 }
 
-static void generatePack(File game) {
+static void generatePack(File game, int size) {
 	def pack = new File(game, "resourcepacks/SpriteStreamSmoke")
 	def blocks = new File(pack, "assets/minecraft/textures/block")
 	blocks.mkdirs()
 	new File(pack, "pack.mcmeta").text = '{"pack":{"description":"SpriteStream smoke test","min_format":104,"max_format":104}}'
-	def image = new BufferedImage(512, 512, BufferedImage.TYPE_INT_RGB)
-	for (int y = 0; y < 512; y++) {
-		for (int x = 0; x < 512; x++) {
+	def image = new BufferedImage(size, size, BufferedImage.TYPE_INT_RGB)
+	for (int y = 0; y < size; y++) {
+		for (int x = 0; x < size; x++) {
 			image.setRGB(x, y, ((x ^ y) & 32) == 0 ? 0x167e86 : 0xf8d26e)
 		}
 	}
