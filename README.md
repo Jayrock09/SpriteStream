@@ -40,20 +40,21 @@ On **NeoForge**, open **Mods → SpriteStream → Config**. On **Fabric**, insta
 [Mod Menu](https://modrinth.com/mod/modmenu), open **Mods**, select **SpriteStream** and click
 its configure button. Mod Menu is optional for gameplay.
 
-- **Pool budget** limits the high-resolution pool in MiB. Type a value or use the 256 MiB steps.
+- **Pool Budget** limits the high-resolution pool in MiB. Type a value or use the 256 MiB steps.
   The two estimates show alternative allocations with shaders off and on. Each includes mipmaps and
   respects the GPU's maximum texture dimensions. Total game VRAM also includes the base atlases,
   framebuffers, shader resources, other mods and driver overhead. Leave headroom for them.
-- **Detail distance** uses `qualityBias`. At 2× the same texture tier is requested roughly twice as
+- **Detail Distance** uses `qualityBias`. At 2× the same texture tier is requested roughly twice as
   far away as at 1×, subject to zoom, field of view, screen size, render distance and available memory.
 - **Minimum** sets the always-loaded base resolution for eligible block textures. Increasing it from
   64× to 128× can quadruple the base atlas pixel count outside the pool. **Maximum** caps streamed
   detail. Its lowest option is 128× or double the minimum, whichever is higher. Neither setting
   upscales smaller source images.
 
-Open **Filtering & speed** to adjust streamed block colours up close.
+Open **Filtering & Speed...** to adjust streamed block colours up close. **Texture Streaming...**
+returns to the main page without discarding edits.
 
-| Close-up filter | Appearance |
+| Close-up Filter | Appearance |
 |---|---|
 | Sharp (default) | Keeps crisp centres and blends edges to reduce shimmer. Preserves the previous look. |
 | Off | Samples a single texel. Try this first if a 128× or 256× pack looks blurry. Edges can shimmer in motion. |
