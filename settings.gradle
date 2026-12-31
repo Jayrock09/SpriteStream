@@ -13,8 +13,10 @@ pluginManagement {
 			name = "Maven Central mirror"
 			url = "https://maven-central.storage-download.googleapis.com/maven2/"
 		}
-		mavenCentral()
+		// NeoForge's gradle-idea-ext plugin lives on the Plugin Portal. A 429 from
+		// Central would otherwise stop resolution before Gradle reached the portal.
 		gradlePluginPortal()
+		mavenCentral()
 	}
 }
 
