@@ -6,6 +6,12 @@ subprojects {
 	version = rootProject.mod_version
 	group = rootProject.maven_group
 
+	// A previous settings check can leave compiled fixtures in the incremental output.
+	// Apply the exclusion to every build, even without the smoke-test flags.
+	tasks.withType(Jar).configureEach {
+		exclude "dev/spritestream/smoke/**"
+	}
+
 	tasks.withType(JavaCompile).configureEach {
 		it.options.encoding = "UTF-8"
 		it.options.release = 25

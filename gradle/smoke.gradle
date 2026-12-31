@@ -17,7 +17,6 @@ if (!(size ==~ /256|512|1024|2048/) || (packName && (baseline || !(packName ==~ 
 if (testSettings) {
 	plugins.withId("java") {
 		project.sourceSets.main.java.srcDirs(rootProject.file("common/src/smoke/java"), file("src/smoke/java"))
-		tasks.named("jar") { exclude "dev/spritestream/smoke/**" }
 	}
 }
 
