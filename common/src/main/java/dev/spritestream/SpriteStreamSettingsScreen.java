@@ -13,6 +13,7 @@ import net.minecraft.client.gui.screens.ConfirmScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import org.jspecify.annotations.Nullable;
 
 /** Shared by Mod Menu and NeoForge. Only Save can modify the file or the active settings. */
@@ -33,6 +34,9 @@ public final class SpriteStreamSettingsScreen extends Screen {
 	private @Nullable String readError;
 	private boolean saveFailed;
 	private boolean advanced;
+	private @Nullable PackCompatibility checkedPack;
+	private boolean checkedShaders;
+	private PackCompatibility.@Nullable Warning packWarning;
 	private HeaderAndFooterLayout layout;
 	private int left, top;
 	private EditBox budget;
@@ -54,8 +58,8 @@ public final class SpriteStreamSettingsScreen extends Screen {
 		budgetText = Integer.toString(draft.vramBudgetMiB);
 	}
 
-	private static Component label(String key) {
-		return Component.translatable("spritestream." + key);
+	private static MutableComponent label(String key, Object... args) {
+		return Component.translatable("spritestream." + key, args);
 	}
 
 	private static Component option(String key, Object value) {
@@ -96,7 +100,6 @@ public final class SpriteStreamSettingsScreen extends Screen {
 		budget.setCentered(true);
 		budget.setMaxLength(9);
 		budget.setValue(budgetText);
-		budget.setTooltip(Tooltip.create(label("budget.tip")));
 		budget.setResponder(text -> {
 			budgetText = text;
 			budgetValid = validBudget();
@@ -191,16 +194,33 @@ public final class SpriteStreamSettingsScreen extends Screen {
 			rebuildWidgets();
 		}).width(100).tooltip(Tooltip.create(label("defaults.tip"))).build());
 		actions.addChild(Button.builder(CommonComponents.GUI_CANCEL, b -> onClose()).width(100).build());
-		save = actions.addChild(Button.builder(label("save"), b -> {
-			if (largeIncrease()) {
-				minecraft.gui.setScreen(new ConfirmScreen(confirmed -> {
-					if (confirmed) saveChanges();
-					else minecraft.gui.setScreen(this);
-				}, label("risk"), label("risk.detail"), label("save"), CommonComponents.GUI_CANCEL));
-			} else {
-				saveChanges();
-			}
-		}).width(100).tooltip(Tooltip.create(label("save.tip"))).build());
+		save = actions.addChild(Button.builder(label("save"), b -> requestSave()).width(100).build());
+	}
+
+	private static MutableComponent packAdvice(PackCompatibility.Warning warning) {
+		MutableComponent advice = label(warning.shaders() ? "pack.shaders" : "pack.plain",
+			warning.resolution(), warning.capacity());
+		advice.append(" ").append(label("pack.detail"));
+		return advice.append(" ").append(warning.suggestedMiB() == 0
+			? label("pack.device") : label("pack.suggest", warning.suggestedMiB()));
+	}
+
+	private void requestSave() {
+		refresh();
+		boolean confirmPack = packWarning != null && (original.vramBudgetMiB != draft.vramBudgetMiB
+			|| original.maxResolution != draft.maxResolution || original.baseResolution != draft.baseResolution);
+		boolean risk = largeIncrease();
+		if (!confirmPack && !risk) {
+			saveChanges();
+			return;
+		}
+		MutableComponent message = confirmPack ? packAdvice(packWarning) : label("risk.detail");
+		if (confirmPack && risk) message.append("\n\n").append(label("risk.detail"));
+		minecraft.gui.setScreen(new ConfirmScreen(confirmed -> {
+			if (confirmed) saveChanges();
+			else minecraft.gui.setScreen(this);
+		}, label(risk ? "risk" : "pack.title"), message,
+			label(confirmPack ? "pack.anyway" : "save"), confirmPack ? label("pack.adjust") : CommonComponents.GUI_CANCEL));
 	}
 
 	private int smallestTier() {
@@ -233,11 +253,28 @@ public final class SpriteStreamSettingsScreen extends Screen {
 	}
 
 	private void refresh() {
-		if (!advanced) budget.setTextColor(budgetValid ? WHITE : RED);
+		checkedPack = StreamManager.activePack();
+		checkedShaders = SpriteStreamMod.isIrisPackActive();
+		packWarning = budgetValid && checkedPack != null ? checkedPack.assess(draft, checkedShaders, textureLimit) : null;
+		MutableComponent saveTip = label("save.tip");
+		if (packWarning != null) saveTip.append("\n\n").append(packAdvice(packWarning));
+		save.setTooltip(Tooltip.create(saveTip));
+		if (!advanced) {
+			budget.setTextColor(!budgetValid ? RED : packWarning != null ? YELLOW : WHITE);
+			budget.setTooltip(Tooltip.create(packWarning == null ? label("budget.tip") : packAdvice(packWarning)));
+		}
 		save.active = budgetValid && (requiresRestart(original, draft) || original.qualityBias != draft.qualityBias
 			|| original.closeUpFilter != draft.closeUpFilter || original.uploadMiBPerFrame != draft.uploadMiBPerFrame
 			|| original.evictDelaySeconds != draft.evictDelaySeconds
 			|| original.fadeSeconds != draft.fadeSeconds || original.logStats != draft.logStats);
+	}
+
+	@Override
+	public void tick() {
+		super.tick();
+		if (readError == null && (StreamManager.activePack() != checkedPack || SpriteStreamMod.isIrisPackActive() != checkedShaders)) {
+			refresh();
+		}
 	}
 
 	private void saveChanges() {
@@ -285,10 +322,20 @@ public final class SpriteStreamSettingsScreen extends Screen {
 				g.centeredText(font, label("budget"), left + HALF / 2, top + 6, WHITE);
 			}
 			int infoY = top + 126 + Math.clamp((layout.getContentHeight() - 164) / 3, 0, 12);
-			g.centeredText(font, label("estimate"), width / 2, infoY, WHITE);
+			g.centeredText(font, label(packWarning == null ? "estimate" : "estimate.only"), width / 2, infoY, WHITE);
 			g.centeredText(font, option("off", estimate(1)), width / 2 - 80, infoY + 12, WHITE);
 			g.centeredText(font, option("on", estimate(3)), width / 2 + 80, infoY + 12, WHITE);
-			g.centeredText(font, label("total"), width / 2, infoY + 24, GRAY);
+			if (packWarning == null) {
+				g.centeredText(font, label("total"), width / 2, infoY + 24, GRAY);
+			} else {
+				String key = switch (packWarning.capacity()) {
+					case 0 -> "pack.noFit";
+					case 1 -> "pack.one";
+					default -> "pack.low";
+				};
+				Component warning = label(key, packWarning.resolution(), packWarning.capacity());
+				g.centeredText(font, warning, width / 2, infoY + 24, packWarning.capacity() == 0 ? RED : YELLOW);
+			}
 			boolean pending = requiresRestart(original, SpriteStreamMod.config);
 			String warning = saveFailed ? "writeError" : !budgetValid ? "budget.invalid" : largeIncrease() ? "large" : null;
 			String status = warning != null ? warning : pending ? "pending" : "restart";

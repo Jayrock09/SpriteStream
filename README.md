@@ -51,6 +51,16 @@ its configure button. Mod Menu is optional for gameplay.
   detail. Its lowest option is 128× or double the minimum, whichever is higher. Neither setting
   upscales smaller source images.
 
+**Low pool capacity** appears in yellow when fewer than eight textures fit at a detail level
+and the active packs have more eligible block textures at that level than will fit. Red means
+none fit at that level. The estimate accounts for Maximum, the active shader mode, GPU texture
+limits and the space SpriteStream reserves for fragmentation. Actual demand changes with the view.
+Small pools can still work by showing less detail.
+
+Hover over **Pool Budget** for advice. When saving a limited budget or resolution change, choose
+**Adjust Settings** to keep editing or **Save Anyway** to accept the trade-off. A suggested budget
+is an example that clears the warning. Check your available VRAM before increasing the budget.
+
 Open **Filtering & Speed...** to adjust streamed block colours up close. **Texture Streaming...**
 returns to the main page without discarding edits.
 

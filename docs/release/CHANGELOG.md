@@ -3,6 +3,7 @@
 ## 0.2.0-beta.1+26.4.1 (not released)
 
 ### Settings
+- Active resource packs now trigger a warning if the SpriteStream pool can hold very few high-detail textures. Players can adjust settings or save anyway.
 - Filtering & speed adds sharp, unfiltered, smooth and automatic close-up sampling. Auto keeps 256× and lower tiers crisp and smooths larger tiers.
 - Adjust anisotropy, animated texture resolution, uploads per frame and how long recently seen textures keep priority. Starred settings require restarting Minecraft.
 - Configure SpriteStream through NeoForge's Mods list or Fabric's optional Mod Menu.

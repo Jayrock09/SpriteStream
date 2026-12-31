@@ -62,8 +62,6 @@ public final class StreamManager {
 	private static final int TABLE_SPRITES_PER_ROW = 256;
 	private static final int ASSIGN_INTERVAL_FRAMES = 3;
 	private static final int PBR_CHECK_INTERVAL_FRAMES = 30;
-	/** Leave room for fragmentation when sharing the pool between resolutions. */
-	private static final float FILL_TARGET = 0.85F;
 
 	/** Debug switch: sample only the base atlas, as if nothing were streamed. */
 	public static volatile boolean forceBase;
@@ -77,6 +75,7 @@ public final class StreamManager {
 	private final ScreenProbe probe = new ScreenProbe();
 
 	private StreamedSprite[] sprites = new StreamedSprite[0];
+	private PackCompatibility activePack = new PackCompatibility();
 	private final Map<TextureAtlasSprite, StreamedSprite> byAtlasSprite = new IdentityHashMap<>();
 	private CtmVariants ctm = CtmVariants.empty();
 	private @Nullable PoolPage page;
@@ -117,6 +116,10 @@ public final class StreamManager {
 		return instance != null && instance.page != null;
 	}
 
+	static @Nullable PackCompatibility activePack() {
+		return instance != null && BaseAtlasLoader.isActive() ? instance.activePack : null;
+	}
+
 	public static StreamManager get() {
 		if (instance == null) {
 			instance = new StreamManager();
@@ -140,6 +143,7 @@ public final class StreamManager {
 		ResourceManager resources = Minecraft.getInstance().getResourceManager();
 
 		List<StreamedSprite> list = new ArrayList<>();
+		PackCompatibility pack = new PackCompatibility();
 		list.add(null); // id 0 means "not streamed"
 		int withPbr = 0;
 		for (TextureAtlasSprite sprite : preparations.regions().values()) {
@@ -148,6 +152,8 @@ public final class StreamManager {
 				continue;
 			}
 			int largest = Math.max(source.width(), source.height());
+			// Keep the source tier before applying the current cap so the editor can preview a higher cap.
+			pack.recordSource(largest);
 			int maxResolution = Math.min(config.maxResolution, Integer.highestOneBit(largest));
 			if (maxResolution < PoolPage.CELL || maxResolution <= config.baseResolution) {
 				continue;
@@ -166,6 +172,7 @@ public final class StreamManager {
 			this.byAtlasSprite.put(sprite, streamed);
 		}
 		this.sprites = list.toArray(new StreamedSprite[0]);
+		this.activePack = pack;
 		Map<Identifier, StreamedSprite> byName = new java.util.HashMap<>();
 		for (int i = 1; i < this.sprites.length; i++) {
 			byName.put(this.sprites[i].name, this.sprites[i]);
@@ -562,7 +569,7 @@ public final class StreamManager {
 		for (int i = 0; i < ordered.length; i++) {
 			ordered[i] = target[candidates.get(i).id];
 		}
-		int[] fitted = ResolutionMath.fit(ordered, (long) (page.totalCells() * FILL_TARGET));
+		int[] fitted = ResolutionMath.fit(ordered, ResolutionMath.assignmentCells(page.totalCells()));
 		for (int i = 0; i < fitted.length; i++) {
 			candidates.get(i).effectiveResolution = fitted[i];
 		}

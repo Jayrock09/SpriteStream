@@ -5,6 +5,11 @@ public final class ResolutionMath {
 	private ResolutionMath() {
 	}
 
+	/** Both the renderer and the settings estimate reserve 15% for fragmentation. */
+	static int assignmentCells(int totalCells) {
+		return (int) (totalCells * 0.85F);
+	}
+
 	/**
 	 * The pool resolution a sprite should get for a measured need of {@code texelsPerBlock}: the next power of
 	 * two at or above the need, at least one pool block, at most what the sprite's source and the pool hold.
