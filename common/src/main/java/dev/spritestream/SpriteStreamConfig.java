@@ -39,6 +39,10 @@ public final class SpriteStreamConfig {
 	public int vramBudgetMiB = 2560;
 	/** Texels per screen pixel to aim for. 1.0 = one texel per pixel; lower trades sharpness for memory. */
 	public float qualityBias = 1.0F;
+	/** Geometry only. Keep the pack's original per-block scale unless stretching is requested. */
+	public enum MeshMode { TILED, STRETCH, OFF }
+	public MeshMode meshMode = MeshMode.TILED;
+
 	/** Magnification only. AUTO follows the actual streamed tier, including in mixed packs. */
 	public enum CloseUpFilter {
 		SHARP, OFF, SMOOTH, AUTO;
@@ -220,6 +224,7 @@ public final class SpriteStreamConfig {
 		this.maxResolution = Integer.highestOneBit(Math.clamp(this.maxResolution, this.baseResolution * 2, 4096));
 		this.vramBudgetMiB = Math.clamp(this.vramBudgetMiB, 128, 65536);
 		this.qualityBias = Math.clamp(this.qualityBias, 0.1F, 4.0F);
+		if (this.meshMode == null) this.meshMode = MeshMode.TILED;
 		if (this.closeUpFilter == null) this.closeUpFilter = CloseUpFilter.SHARP;
 		this.anisotropy = Integer.highestOneBit(Math.clamp(this.anisotropy, 1, 16));
 		this.probeColumns = Math.clamp(this.probeColumns, 8, 256);

@@ -14,6 +14,21 @@ import org.junit.jupiter.api.Test;
 
 /** Runs the hook pre-flight against the real Iris jars (paths passed in by Gradle). */
 class IrisHookCheckTest {
+	@Test
+	void meshEncoderAndPipelineMatchBothPinnedLoaders() {
+		for (String property : List.of("spritestream.iris112Jar", "spritestream.irisNeoForgeJar")) {
+			var classes = jar(property);
+			assertTrue(IrisHookCheck.meshLayout(classes));
+			var modified = (Function<String, byte[]>) name -> {
+				byte[] data = classes.apply(name);
+				if (name.endsWith("XHFPTerrainVertex")) data[20] ^= 1;
+				return data;
+			};
+			org.junit.jupiter.api.Assertions.assertFalse(IrisHookCheck.meshLayout(modified));
+			assertEquals(HookSet.TEXTURE_BINDING, IrisHookCheck.choose(modified).set());
+		}
+	}
+
 	/** Class files read straight from a jar, without putting Iris on the test classpath. */
 	static Function<String, byte @Nullable []> jar(final String property) {
 		String path = System.getProperty(property);

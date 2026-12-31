@@ -1,8 +1,15 @@
 # Changelog
 
-## 0.2.0-beta.1+26.4.1 (not released)
+## 0.2.0+26.4.1
+
+### Block Mesh
+- Tiled merges matching terrain faces and repeats the resource pack texture once per block. Stretch is optional. Choose Off to keep individual faces.
+- Supports Sodium 0.9.4 and the verified Iris 1.12.5 builds. With an active shader pack, compatible terrain and shadow programs can merge. Complex shaders such as Bliss keep individual faces and retain texture streaming.
+- Switching shader packs rechecks compatibility. Hover over Block Mesh under Filtering & Speed to see whether the current shaders allow merging. Changing the mesh mode requires a restart.
+- Mesh merging can reduce terrain buffer use. The configured texture budget stays the same.
 
 ### Settings
+- Both settings pages show an estimated full-detail texture count for the active resource packs and shader mode. Many blocks can share the same texture.
 - Active resource packs now trigger a warning if the SpriteStream pool can hold very few high-detail textures. Players can adjust settings or save anyway.
 - Filtering & speed adds sharp, unfiltered, smooth and automatic close-up sampling. Auto keeps 256× and lower tiers crisp and smooths larger tiers.
 - Adjust anisotropy, animated texture resolution, uploads per frame and how long recently seen textures keep priority. Starred settings require restarting Minecraft.
@@ -12,8 +19,8 @@
 - The editor preserves unknown settings and checks for external edits before saving.
 
 ### Minecraft 26.4.1 and NeoForge
-- Ported to the 26.4 line; this build targets the 26.4.1 release, Fabric API 0.170.1, Sodium 0.9.4 and Iris 1.12.5.
-- NeoForge now compiles its shared Iris hooks against the actual Iris NeoForge jar, and both loaders can opt into Iris in the dev client. Both Iris release jars pass the hook pre-flight; shader-pack rendering on NeoForge still needs an in-game check.
+- This build targets Minecraft 26.4.1, Fabric API 0.170.1, Sodium 0.9.4 and Iris 1.12.5.
+- Both loaders passed in-world checks with Iris on Vulkan, including a test shader with solid, cutout and shadow programs. NeoForge uses its own Iris dependency.
 - Iris 1.11 support removed: it was made for 26.3 and doesn't run on 26.4.
 
 ### Fixes

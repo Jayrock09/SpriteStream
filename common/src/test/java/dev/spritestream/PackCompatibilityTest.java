@@ -18,6 +18,42 @@ class PackCompatibilityTest {
 	}
 
 	@Test
+	void keepsEstimateWhenTheWarningClears() {
+		add(2048, 812);
+		draft.vramBudgetMiB = 128;
+		assertEquals(new PackCompatibility.Estimate(2048, 5), pack.estimate(draft, false, GPU_LIMIT));
+		draft.vramBudgetMiB = 1024;
+		for (boolean shaders : new boolean[]{false, true}) {
+			assertNull(pack.assess(draft, shaders, GPU_LIMIT));
+			assertEquals(new PackCompatibility.Estimate(2048, shaders ? 13 : 40), pack.estimate(draft, shaders, GPU_LIMIT));
+		}
+		assertEquals(new PackCompatibility.Estimate(2048, 0), pack.estimate(draft, false, 1024));
+	}
+
+	@Test
+	void countsOnlyEligibleTexturesAtHighestRequestedTier() {
+		draft.vramBudgetMiB = 1024;
+		assertNull(pack.estimate(draft, false, GPU_LIMIT));
+		add(256, 20);
+		add(512, 4);
+		add(2048, 1);
+		assertEquals(new PackCompatibility.Estimate(2048, 1), pack.estimate(draft, false, GPU_LIMIT));
+		draft.maxResolution = 512;
+		assertEquals(new PackCompatibility.Estimate(512, 5), pack.estimate(draft, false, GPU_LIMIT));
+		draft.maxResolution = 256;
+		assertEquals(new PackCompatibility.Estimate(256, 25), pack.estimate(draft, false, GPU_LIMIT));
+	}
+
+	@Test
+	void skipsTexturesAlreadyCoveredByTheBaseAtlas() {
+		add(256, 20);
+		draft.baseResolution = 256;
+		assertNull(pack.estimate(draft, false, GPU_LIMIT));
+		draft.baseResolution = 128;
+		assertEquals(new PackCompatibility.Estimate(256, 20), pack.estimate(draft, false, GPU_LIMIT));
+	}
+
+	@Test
 	void matchesActualTierAssignmentsWithAndWithoutShaders() {
 		add(2048, 800);
 		for (boolean shaders : new boolean[]{false, true}) {

@@ -92,6 +92,15 @@ public final class IrisCompat {
 		return Platform.get().isModLoaded("iris");
 	}
 
+	private static final class Mesh {
+		static final boolean VERIFIED = installedVersion().split("\\+", 2)[0].equals("1.12.5")
+			&& hooksUsable() && IrisHookCheck.meshLayout(IrisCompat.class.getClassLoader());
+	}
+
+	public static boolean meshHooks() {
+		return Mesh.VERIFIED;
+	}
+
 	/** True when this jar was built with the Iris hooks included. */
 	public static boolean hooksPresent() {
 		return IrisCompat.class.getClassLoader().getResource("dev/spritestream/mixin/iris/TransformPatcherMixin.class") != null;

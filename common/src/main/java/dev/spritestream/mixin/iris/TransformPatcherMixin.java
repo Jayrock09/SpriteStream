@@ -2,6 +2,8 @@ package dev.spritestream.mixin.iris;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import dev.spritestream.ShaderPatch;
+import dev.spritestream.IrisCompat;
+import dev.spritestream.IrisMeshPrograms;
 import it.unimi.dsi.fastutil.objects.Object2ObjectMap;
 import java.util.EnumMap;
 import java.util.Map;
@@ -14,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.At;
 
 /**
  * Routes the shader pack's atlas sampling through the pool, for the terrain programs Iris builds on top of
- * Sodium. The shadow pass is left alone: it only needs alpha for cut-outs, which the base atlas has.
+ * Sodium. Shadows use the same mesh decoder for cut-outs but sample the base atlas without the pool.
  */
 @Mixin(value = TransformPatcher.class, remap = false)
 public abstract class TransformPatcherMixin {
@@ -25,13 +27,20 @@ public abstract class TransformPatcherMixin {
 		final AlphaTest alpha, final Object2ObjectMap<?, String> textureMap, final Set<String> textureOverrides, final boolean shadow,
 		final boolean translucent
 	) {
-		if (result == null || shadow || result.get(PatchShaderType.FRAGMENT) == null || !ShaderPatch.enabled()) {
+		if (result == null || result.get(PatchShaderType.FRAGMENT) == null || !ShaderPatch.enabled()) {
 			return result;
 		}
 		// The result is cached by Iris, so patch a copy rather than the cached map.
 		EnumMap<PatchShaderType, String> patched = new EnumMap<>(PatchShaderType.class);
 		patched.putAll(result);
-		patched.put(PatchShaderType.FRAGMENT, ShaderPatch.patchIrisFragment(name, result.get(PatchShaderType.FRAGMENT)));
+		if (!translucent && geometry == null && tessControl == null && tessEval == null && IrisCompat.meshHooks()) {
+			var pair = IrisMeshPrograms.patch(result.get(PatchShaderType.VERTEX), result.get(PatchShaderType.FRAGMENT), shadow);
+			if (pair != null) {
+				patched.put(PatchShaderType.VERTEX, pair.vertex());
+				patched.put(PatchShaderType.FRAGMENT, pair.fragment());
+			}
+		}
+		if (!shadow) patched.put(PatchShaderType.FRAGMENT, ShaderPatch.patchIrisFragment(name, patched.get(PatchShaderType.FRAGMENT)));
 		return patched;
 	}
 }

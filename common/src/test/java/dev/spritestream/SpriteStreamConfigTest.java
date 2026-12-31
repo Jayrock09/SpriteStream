@@ -15,6 +15,23 @@ import org.junit.jupiter.api.io.TempDir;
 
 class SpriteStreamConfigTest {
 	@Test
+	void meshModeDefaultsAndRoundTrips(@TempDir Path temp) throws IOException {
+		for (String json : List.of("{}", "{\"meshMode\":null}", "{\"meshMode\":\"unknown\"}")) {
+			assertEquals(SpriteStreamConfig.MeshMode.TILED, SpriteStreamConfig.fromJson(json).meshMode);
+		}
+		Path path = temp.resolve("spritestream.json");
+		Files.writeString(path, "{\"custom\":true}");
+		for (var mode : SpriteStreamConfig.MeshMode.values()) {
+			var old = SpriteStreamConfig.readForEditing(path);
+			var edit = old.copy();
+			edit.meshMode = mode;
+			SpriteStreamConfig.saveEdits(path, old, edit);
+			assertEquals(mode, SpriteStreamConfig.load(path).meshMode);
+			assertEquals(true, JsonParser.parseString(Files.readString(path)).getAsJsonObject().get("custom").getAsBoolean());
+		}
+	}
+
+	@Test
 	void closeUpFilteringUsesActualStreamedTier() {
 		var mode = SpriteStreamConfig.CloseUpFilter.AUTO;
 		assertEquals(-1.0F, mode.shaderCode(128));

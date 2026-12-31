@@ -37,10 +37,13 @@ public final class SpriteStreamSettingsScreen extends Screen {
 	private @Nullable PackCompatibility checkedPack;
 	private boolean checkedShaders;
 	private PackCompatibility.@Nullable Warning packWarning;
+	private Component textureEstimate = Component.empty();
 	private HeaderAndFooterLayout layout;
 	private int left, top;
 	private EditBox budget;
 	private Button maximum;
+	private Button mesh;
+	private MeshShader.Format checkedFormat;
 	private Button save;
 
 	public SpriteStreamSettingsScreen(@Nullable Screen parent) {
@@ -141,12 +144,22 @@ public final class SpriteStreamSettingsScreen extends Screen {
 		return steps[0];
 	}
 
+	private Component meshText() {
+		return option("mesh", label("mesh." + draft.meshMode.name()));
+	}
+
 	private void addAdvanced() {
 		int second = left + ROW - HALF;
-		button(filterText(), "filter.tip", left, 0, ROW, b -> {
+		button(filterText(), "filter.tip", left, 0, HALF, b -> {
 			var modes = SpriteStreamConfig.CloseUpFilter.values();
 			draft.closeUpFilter = modes[(draft.closeUpFilter.ordinal() + 1) % modes.length];
 			b.setMessage(filterText());
+			refresh();
+		});
+		mesh = button(meshText(), "mesh.tip", second, 0, HALF, b -> {
+			var modes = SpriteStreamConfig.MeshMode.values();
+			draft.meshMode = modes[(draft.meshMode.ordinal() + 1) % modes.length];
+			b.setMessage(meshText());
 			refresh();
 		});
 		button(option("anisotropy", draft.anisotropy + "×"), "anisotropy.tip", left, 25, HALF, b -> {
@@ -176,6 +189,7 @@ public final class SpriteStreamSettingsScreen extends Screen {
 		actions.addChild(Button.builder(label("defaults"), b -> {
 			SpriteStreamConfig defaults = SpriteStreamConfig.defaults();
 			if (advanced) {
+				draft.meshMode = defaults.meshMode;
 				draft.closeUpFilter = defaults.closeUpFilter;
 				draft.anisotropy = defaults.anisotropy;
 				draft.animatedResolution = defaults.animatedResolution;
@@ -248,18 +262,42 @@ public final class SpriteStreamSettingsScreen extends Screen {
 	}
 
 	private static boolean requiresRestart(SpriteStreamConfig a, SpriteStreamConfig b) {
-		return a.vramBudgetMiB != b.vramBudgetMiB || a.baseResolution != b.baseResolution || a.maxResolution != b.maxResolution
+		return a.meshMode != b.meshMode || a.vramBudgetMiB != b.vramBudgetMiB || a.baseResolution != b.baseResolution || a.maxResolution != b.maxResolution
 			|| a.anisotropy != b.anisotropy || a.animatedResolution != b.animatedResolution;
+	}
+
+	private Component textureEstimate() {
+		if (!budgetValid || checkedPack == null) return label("pack.unavailable");
+		if (packWarning != null) {
+			String key = switch (packWarning.capacity()) {
+				case 0 -> "pack.noFit";
+				case 1 -> "pack.one";
+				default -> "pack.low";
+			};
+			return label(key, packWarning.resolution(), packWarning.capacity(), label(checkedShaders ? "on" : "off"));
+		}
+		var estimate = checkedPack.estimate(draft, checkedShaders, textureLimit);
+		if (estimate == null) return label("pack.base");
+		return label(estimate.textures() == 1 ? "pack.single" : "pack.estimate",
+			estimate.textures(), estimate.resolution(), label(checkedShaders ? "on" : "off"));
 	}
 
 	private void refresh() {
 		checkedPack = StreamManager.activePack();
 		checkedShaders = SpriteStreamMod.isIrisPackActive();
+		checkedFormat = MeshShader.selectedFormat();
 		packWarning = budgetValid && checkedPack != null ? checkedPack.assess(draft, checkedShaders, textureLimit) : null;
+		textureEstimate = textureEstimate();
 		MutableComponent saveTip = label("save.tip");
 		if (packWarning != null) saveTip.append("\n\n").append(packAdvice(packWarning));
 		save.setTooltip(Tooltip.create(saveTip));
-		if (!advanced) {
+		if (advanced) {
+			var tip = label("mesh.tip");
+			if (checkedShaders && SpriteStreamMod.config.meshMode != SpriteStreamConfig.MeshMode.OFF) {
+				tip.append("\n\n").append(label(checkedFormat == MeshShader.Format.IRIS ? "mesh.iris" : "mesh.fallback"));
+			}
+			mesh.setTooltip(Tooltip.create(tip));
+		} else {
 			budget.setTextColor(!budgetValid ? RED : packWarning != null ? YELLOW : WHITE);
 			budget.setTooltip(Tooltip.create(packWarning == null ? label("budget.tip") : packAdvice(packWarning)));
 		}
@@ -272,7 +310,8 @@ public final class SpriteStreamSettingsScreen extends Screen {
 	@Override
 	public void tick() {
 		super.tick();
-		if (readError == null && (StreamManager.activePack() != checkedPack || SpriteStreamMod.isIrisPackActive() != checkedShaders)) {
+		if (readError == null && (StreamManager.activePack() != checkedPack || SpriteStreamMod.isIrisPackActive() != checkedShaders
+				|| checkedFormat != MeshShader.selectedFormat())) {
 			refresh();
 		}
 	}
@@ -322,20 +361,11 @@ public final class SpriteStreamSettingsScreen extends Screen {
 				g.centeredText(font, label("budget"), left + HALF / 2, top + 6, WHITE);
 			}
 			int infoY = top + 126 + Math.clamp((layout.getContentHeight() - 164) / 3, 0, 12);
-			g.centeredText(font, label(packWarning == null ? "estimate" : "estimate.only"), width / 2, infoY, WHITE);
+			g.centeredText(font, label("estimate.only"), width / 2, infoY, WHITE);
 			g.centeredText(font, option("off", estimate(1)), width / 2 - 80, infoY + 12, WHITE);
 			g.centeredText(font, option("on", estimate(3)), width / 2 + 80, infoY + 12, WHITE);
-			if (packWarning == null) {
-				g.centeredText(font, label("total"), width / 2, infoY + 24, GRAY);
-			} else {
-				String key = switch (packWarning.capacity()) {
-					case 0 -> "pack.noFit";
-					case 1 -> "pack.one";
-					default -> "pack.low";
-				};
-				Component warning = label(key, packWarning.resolution(), packWarning.capacity());
-				g.centeredText(font, warning, width / 2, infoY + 24, packWarning.capacity() == 0 ? RED : YELLOW);
-			}
+			int estimateColor = packWarning == null ? WHITE : packWarning.capacity() == 0 ? RED : YELLOW;
+			g.centeredText(font, textureEstimate, width / 2, infoY + 24, estimateColor);
 			boolean pending = requiresRestart(original, SpriteStreamMod.config);
 			String warning = saveFailed ? "writeError" : !budgetValid ? "budget.invalid" : largeIncrease() ? "large" : null;
 			String status = warning != null ? warning : pending ? "pending" : "restart";

@@ -47,6 +47,12 @@ public final class SettingsSmoke implements Runnable {
 				}
 				case 16 -> {
 					click(widget(Button.class, "Filtering"));
+					for (String mode : new String[]{"Tiled", "Stretch", "Off", "Tiled"}) {
+						Button mesh = widget(Button.class, "Block Mesh");
+						if (!mesh.getMessage().getString().endsWith(mode)) throw new AssertionError("Mesh " + mode);
+						click(mesh);
+						if (!mode.equals("Off") && !widget(Button.class, "Save").active) throw new AssertionError("Mesh-only save");
+					}
 					for (String mode : new String[]{"Sharp", "Off", "Smooth"}) {
 						Button filter = widget(Button.class, "Close-up Filter");
 						if (!filter.getMessage().getString().endsWith(mode)) throw new AssertionError("Filter " + mode);
@@ -59,6 +65,7 @@ public final class SettingsSmoke implements Runnable {
 				}
 				case 34 -> {
 					click(widget(Button.class, "Defaults"));
+					if (!widget(Button.class, "Block Mesh").getMessage().getString().endsWith("Tiled")) throw new AssertionError("Default mesh");
 					if (!widget(Button.class, "Close-up Filter").getMessage().getString().endsWith("Sharp")) throw new AssertionError("Default filter");
 					click(widget(Button.class, "Texture Streaming"));
 					var path = SpriteStreamConfig.path();
@@ -85,13 +92,15 @@ public final class SettingsSmoke implements Runnable {
 					click(widget(AbstractSliderButton.class, "Detail Distance"));
 					click(widget(Button.class, "Minimum"));
 					click(widget(Button.class, "Filtering"));
-					for (String name : new String[]{"Close-up Filter", "Anisotropy", "Animated", "Upload", "Detail Hold"}) {
+					for (String name : new String[]{"Close-up Filter", "Block Mesh", "Anisotropy", "Animated", "Upload", "Detail Hold"}) {
 						click(widget(Button.class, name));
 					}
 					click(widget(Button.class, "Save"));
 					if (game.gui.screen() != parent) throw new AssertionError("Save or return failed");
 					var saved = SpriteStreamConfig.readForEditing(path);
 					var live = SpriteStreamMod.config;
+					if (saved.meshMode != SpriteStreamConfig.MeshMode.STRETCH || live.meshMode != active.meshMode)
+						throw new AssertionError("Mesh changes must wait for restart");
 					if (saved.closeUpFilter != SpriteStreamConfig.CloseUpFilter.OFF || live.closeUpFilter != saved.closeUpFilter ||
 						saved.anisotropy != 1 || live.anisotropy != active.anisotropy || saved.animatedResolution != 128 ||
 						live.animatedResolution != active.animatedResolution || saved.uploadMiBPerFrame != 32 ||
@@ -107,6 +116,7 @@ public final class SettingsSmoke implements Runnable {
 					if (!widget(EditBox.class, "").getValue().equals(String.valueOf(budget))) throw new AssertionError("Reopen");
 					click(widget(Button.class, "Filtering"));
 					if (!widget(Button.class, "Close-up Filter").getMessage().getString().endsWith("Off")) throw new AssertionError("Saved filter");
+					if (!widget(Button.class, "Block Mesh").getMessage().getString().endsWith("Stretch")) throw new AssertionError("Saved mesh");
 					game.gui.screen().onClose();
 					SpriteStreamMod.LOGGER.info("[SpriteStream] Smoke test: settings passed");
 					game.stop();

@@ -9,6 +9,8 @@
     "TextureAtlasMixin",
     "ShaderConfigsMixin",
     "GameRendererMixin",
+    "sodium.SodiumRendererMixin",
+    "sodium.MeshBufferMixin",
     "sodium.TerrainPipelinesMixin",
     "sodium.DefaultChunkRendererMixin"
   ],

@@ -4,8 +4,9 @@
 > **AI was used to write the code for this project.** The idea, brainstorming, design and planning were all
 > done by a human (Jayrock09). Only the coding was done with AI.
 
-Development build targeting Minecraft 26.4.1, for **Fabric** and **NeoForge**. Requires **Sodium 0.9.4+**
-(0.9.x). Optional: **Iris 1.12+** for shader packs, **Continuity** for connected textures.
+[Download SpriteStream 0.2.0](https://github.com/Jayrock09/SpriteStream/releases/tag/v0.2.0%2B26.4.1)
+for Minecraft **26.4.1**. Choose the **Fabric** or **NeoForge** JAR to match your loader.
+Use Java 25 and Sodium 0.9.4. Iris 1.12.5 adds shader pack support. Continuity is optional.
 
 The 26.4.1 build checks Iris 1.12.5 on both loaders. The Windows Vulkan startup checks passed with
 Sodium alone and with Iris installed. Both loaders registered the test texture and allocated the GPU pool.
@@ -51,6 +52,11 @@ its configure button. Mod Menu is optional for gameplay.
   detail. Its lowest option is 128× or double the minimum, whichever is higher. Neither setting
   upscales smaller source images.
 
+Both pages show the estimated number of distinct block textures that can fit at once at the
+highest resolution requested by the active packs and Maximum setting. The count updates as you
+edit the budget and uses the current shader mode. A wall can share one texture while a block
+with different sides can use several. Other texture sizes competing for space can reduce the count.
+
 **Low pool capacity** appears in yellow when fewer than eight textures fit at a detail level
 and the active packs have more eligible block textures at that level than will fit. Red means
 none fit at that level. The estimate accounts for Maximum, the active shader mode, GPU texture
@@ -90,6 +96,7 @@ refuses to overwrite it. Manual JSON edits take effect at startup.
 | `maxResolution` | 2048 | Largest pool block |
 | `vramBudgetMiB` | 2560 | Pool limit shared by all planes (three with a shader pack). Actual allocation depends on texture size limits and alignment. |
 | `qualityBias` | 1.0 | Target texels per screen pixel. Lower values request less detail while keeping the same pool allocation. |
+| `meshMode` | `TILED` | Terrain face merging. Options are `TILED`, `STRETCH` and `OFF`. Restart after changes. |
 | `closeUpFilter` | `SHARP` | Streamed colour magnification. Options are `SHARP`, `OFF`, `SMOOTH` and `AUTO`. |
 | `anisotropy` | 16 | Maximum anisotropic filtering for streamed colour. 1 disables it. Limited by the GPU. |
 | `otherAtlasResolution` | 256 | Cap for item/particle/chest/etc. atlases (0 = off; GUI is never capped) |
@@ -103,11 +110,47 @@ refuses to overwrite it. Manual JSON edits take effect at startup.
 | `decodeThreads` | 3 | Background threads decoding upgrades |
 | `logStats` | true | Write a pool status line to the log every few seconds |
 
+## Block Mesh
+
+In **Filtering & Speed → Block Mesh**, choose a mode and restart Minecraft.
+
+* **Tiled** (default) combines matching faces within a 16³ section. It repeats the current sprite once per
+  block, keeping rotations, reflections and the gradients used for mipmaps and streamed detail.
+* **Stretch** spreads one sprite across a matching rectangle up to 4×4. It can ignore differences in
+  rotation within the rectangle. Lighting changes and section boundaries can split a surface.
+* **Off** keeps Sodium's individual faces and SpriteStream's normal streaming.
+
+No pack-specific files or block list are required. The renderer reads the active atlas after each reload.
+It looks for full UVs on square power-of-two sprites, equal block states, material, tint, light and
+ambient occlusion. Animated, translucent, cropped and irregular faces keep their original geometry.
+A pack can mix eligible and ineligible faces. The normal base atlas and pool limits still apply.
+
+Block Mesh requires **Sodium 0.9.4**. Remove the separate GrassSpan prototype to use SpriteStream's
+controls. The optional Iris mesh integration checks the **Iris 1.12.5** Fabric and NeoForge layouts.
+
+| Rendering path | Block Mesh behavior |
+| --- | --- |
+| Sodium alone or verified Iris with shaders disabled | Tiled up to 16×16 with the standard Sodium shaders. Stretch up to 4×4. |
+| Verified Iris with compatible active shaders | Tiled up to 3×3. Stretch up to 4×4. |
+| Other Iris builds, unknown formats or incompatible shader programs | Individual faces. Texture streaming follows its own compatibility checks. |
+
+With shaders enabled, hover over **Block Mesh** to check the current pipeline. Simple terrain programs
+that pass through atlas coordinates and sample the texture directly can merge. Every active solid,
+cutout and shadow program must be compatible. Programs with moving vertices, parallax offsets,
+indirect atlas sampling or extra geometry stages keep individual faces. This includes the tested
+Bliss Unstable pack. Changing shader packs rechecks compatibility automatically. Changing the
+Block Mesh setting itself requires a restart.
+
+The smaller Tiled limit with shaders leaves Iris lighting, alpha and tangent data intact. Mesh merging
+can reduce terrain vertex and index counts. It leaves the texture pool budget unchanged and can add
+chunk building and shader work. Use `-Dspritestream.debug=mesh` to log pipeline selection and
+sampled eligible face and output quad counts. These counts do not measure FPS.
+
 ## Known limits
 
 - The pool is uncompressed RGBA8: the 26.4 render API has no BCn formats.
 - Shader packs: `texelFetch` on the atlases and sampling in vertex/geometry shaders still read the base atlas;
-  the shadow pass is not patched (it only needs cut-out alpha). An explicit `textureLod(..., 0)` is treated as
+  shadows use the base atlas for cut-out alpha, including on tiled faces. An explicit `textureLod(..., 0)` is treated as
   "sharpest pool level".
 - Turning a shader pack on or off rebuilds the pool once (it adds or drops the normal/specular planes).
 - Connected/random textures (Continuity, OptiFine CTM format) are linked to their blocks by reading the pack's
@@ -130,11 +173,10 @@ refuses to overwrite it. Manual JSON edits take effect at startup.
 
 Iris 1.11 was made for 26.3 and does not run on 26.4, so its hooks were removed in the 26.4 port.
 
-Before the Iris hooks are applied, SpriteStream reads the installed Iris's class files and checks that every
-method it hooks or calls is there. If they don't fit (for example a future Iris that changed those internals),
-it turns itself off instead of crashing the game. It never runs "half on", because Iris does not reload
-resource packs when you toggle shaders, so a shader pack turned on later would be stuck with the 64x base
-textures.
+SpriteStream checks the Iris streaming hooks before applying them. If the required methods have
+changed, streaming stays off for the session. Iris can switch shaders without a resource reload,
+so the base atlas must remain usable by either rendering path. Block Mesh has its own stricter
+compatibility check described above.
 
 ## Build and test
 

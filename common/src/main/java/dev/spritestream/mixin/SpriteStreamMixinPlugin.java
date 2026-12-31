@@ -1,6 +1,7 @@
 package dev.spritestream.mixin;
 
 import dev.spritestream.IrisCompat;
+import dev.spritestream.MeshShader;
 import dev.spritestream.SpriteStreamMod;
 import java.util.List;
 import java.util.Set;
@@ -26,7 +27,8 @@ public final class SpriteStreamMixinPlugin implements IMixinConfigPlugin {
 
 	@Override
 	public boolean shouldApplyMixin(final String targetClassName, final String mixinClassName) {
-		return true;
+		return !(mixinClassName.endsWith(".SodiumRendererMixin") || mixinClassName.endsWith(".MeshBufferMixin"))
+			|| MeshShader.supported();
 	}
 
 	@Override
@@ -38,7 +40,10 @@ public final class SpriteStreamMixinPlugin implements IMixinConfigPlugin {
 		if (SpriteStreamMod.DISABLED) {
 			return null;
 		}
-		List<String> iris = IrisCompat.mixins();
+		List<String> iris = new java.util.ArrayList<>(IrisCompat.mixins());
+		if (!iris.isEmpty() && MeshShader.supported() && IrisCompat.meshHooks()) {
+			iris.addAll(List.of("iris.MeshEncoderMixin", "iris.MeshPipelineMixin", "iris.MeshManagerMixin"));
+		}
 		return iris.isEmpty() ? null : iris;
 	}
 

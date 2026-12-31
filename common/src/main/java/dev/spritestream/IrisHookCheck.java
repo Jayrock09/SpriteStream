@@ -126,13 +126,42 @@ public final class IrisHookCheck {
 
 	/** Uses class files visible to the given loader, which at mixin time can see every mod's classes. */
 	public static Result choose(final ClassLoader loader) {
-		return choose(name -> {
+		return choose(resources(loader));
+	}
+
+	private static Function<String, byte @Nullable []> resources(ClassLoader loader) {
+		return name -> {
 			try (var in = loader.getResourceAsStream(name + ".class")) {
 				return in == null ? null : in.readAllBytes();
 			} catch (java.io.IOException e) {
 				return null;
 			}
-		});
+		};
+	}
+
+	static boolean meshLayout(ClassLoader loader) {
+		return meshLayout(resources(loader));
+	}
+
+	// Both pinned jars share these classes. Matching signatures alone cannot confirm
+	// that the seven bits next to tangent handedness are still unused.
+	static boolean meshLayout(Function<String, byte @Nullable []> classes) {
+		var expected = java.util.Map.of(
+			"vertices/sodium/terrain/XHFPTerrainVertex", 2664146413L,
+			"compat/sodium/mixin/MixinBlockRenderer", 210174683L,
+			"compat/sodium/mixin/MixinChunkVertex", 1869111547L,
+			"compat/sodium/mixin/MixinRenderSectionManager", 3197525119L,
+			"pipeline/IrisRenderingPipeline", 2569340868L,
+			"pipeline/PipelineManager", 1253805800L,
+			"pipeline/programs/ShaderCreator", 1228485847L);
+		for (var entry : expected.entrySet()) {
+			byte[] bytes = classes.apply("net/irisshaders/iris/" + entry.getKey());
+			if (bytes == null) return false;
+			var crc = new java.util.zip.CRC32();
+			crc.update(bytes);
+			if (crc.getValue() != entry.getValue()) return false;
+		}
+		return true;
 	}
 
 	private IrisHookCheck() {

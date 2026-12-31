@@ -2,6 +2,8 @@ package dev.spritestream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -99,6 +101,10 @@ class IrisTransformTest {
 
 	/** Iris's Sodium terrain transform from the given jar, isolated from the test classpath. */
 	private static String transformWith(final String jarProperty, final boolean vulkanDepth) throws Exception {
+		return transformPair(jarProperty, vulkanDepth, FRAGMENT, false).fragment();
+	}
+
+	private static IrisMeshShader.Pair transformPair(String jarProperty, boolean vulkanDepth, String source, boolean shadow) throws Exception {
 		String jar = System.getProperty(jarProperty);
 		Assumptions.assumeTrue(jar != null, jarProperty + " not set");
 		Field deviceField = com.mojang.blaze3d.systems.RenderSystem.class.getDeclaredField("DEVICE");
@@ -137,15 +143,12 @@ class IrisTransformTest {
 			);
 			Map<?, ?> result = (Map<?, ?>) patchSodium.invoke(
 				// Iris caches transforms by source, so each depth convention gets a source of its own.
-				null, "gbuffers_terrain", VERTEX, null, null, null, FRAGMENT + "\n// depth zero-to-one: " + vulkanDepth + "\n", alwaysPass,
-				new it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap<>(), Collections.emptySet(), false, false
+				null, shadow ? "shadow" : "gbuffers_terrain", VERTEX, null, null, null, source + "\n// depth zero-to-one: " + vulkanDepth + "\n", alwaysPass,
+				new it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap<>(), Collections.emptySet(), shadow, false
 			);
-			for (Map.Entry<?, ?> entry : result.entrySet()) {
-				if (entry.getKey().toString().equals("FRAGMENT")) {
-					return (String) entry.getValue();
-				}
-			}
-			throw new AssertionError("no fragment shader in " + result.keySet());
+			var stages = new java.util.HashMap<String, String>();
+			result.forEach((k, v) -> stages.put(k.toString(), (String) v));
+			return new IrisMeshShader.Pair(stages.get("VERTEX"), stages.get("FRAGMENT"));
 		} finally {
 			thread.setContextClassLoader(previousContext);
 			deviceField.set(null, null);
@@ -283,7 +286,46 @@ class IrisTransformTest {
 		}
 	}
 
+	@Test
+	void tiledDirectReadsAndShadowProgramsCompileWithContinuousGradients() throws Exception {
+		String simple = FRAGMENT.substring(0, FRAGMENT.indexOf("vec4 texture2D_POMSwitch")) + """
+			void main() {
+				color = texture(gtexture, texcoord) * glcolor;
+				if (color.a < 0.1) discard;
+				normalOut = texture(normals, texcoord);
+				specularOut = texture(specular, texcoord);
+			}
+			""";
+		for (boolean vulkan : new boolean[]{false, true}) for (boolean shadow : new boolean[]{false, true}) {
+			var pair = transformPair("spritestream.iris112Jar", vulkan, simple, shadow);
+			var patched = IrisMeshShader.patch(pair.vertex(), pair.fragment(), true);
+			assertNotNull(patched, pair::vertex);
+			assertNull(IrisMeshShader.patch(pair.vertex().replace("_vert_init();", "_vert_init();\ngl_Position.x += 0.1;"), pair.fragment(), true));
+			assertNull(IrisMeshShader.patch(pair.vertex(), pair.fragment() + "\nvoid later() {}", true));
+			assertEquals(pair, IrisMeshShader.patch(pair.vertex(), pair.fragment(), false));
+			assertTrue(patched.fragment().indexOf("dFdx(texcoord)") < patched.fragment().indexOf("fract(texcoord)"));
+			assertTrue(patched.fragment().contains("textureGrad(normals, ss_uv, ss_dx, ss_dy)"));
+			String fragment = shadow ? patched.fragment() : checkPatched(patched.fragment());
+			int env = vulkan ? Shaderc.shaderc_target_env_vulkan : Shaderc.shaderc_target_env_opengl;
+			int version = vulkan ? Shaderc.shaderc_env_version_vulkan_1_2 : Shaderc.shaderc_env_version_opengl_4_5;
+			compile(patched.vertex(), env, version, Shaderc.shaderc_vertex_shader);
+			compile(fragment, env, version);
+		}
+	}
+
+	@Test
+	void rejectsIndirectAtlasReadsWithoutDisablingStreaming() throws Exception {
+		var pair = transformPair("spritestream.iris112Jar", true, FRAGMENT, false);
+		assertNull(IrisMeshShader.patch(pair.vertex(), pair.fragment(), true));
+		assertNull(IrisMeshShader.patch(pair.vertex(), pair.fragment(), false));
+		checkPatched(pair.fragment());
+	}
+
 	private static void compile(final String source, final int env, final int envVersion) {
+		compile(source, env, envVersion, Shaderc.shaderc_fragment_shader);
+	}
+
+	private static void compile(String source, int env, int envVersion, int stage) {
 		long compiler = Shaderc.shaderc_compiler_initialize();
 		long options = Shaderc.shaderc_compile_options_initialize();
 		Shaderc.shaderc_compile_options_set_target_env(options, env, envVersion);
@@ -297,7 +339,7 @@ class IrisTransformTest {
 		ByteBuffer src = MemoryUtil.memUTF8(source, false);
 		ByteBuffer name = MemoryUtil.memUTF8("gbuffers_terrain.fsh");
 		ByteBuffer entry = MemoryUtil.memUTF8("main");
-		long result = Shaderc.shaderc_compile_into_spv(compiler, src, Shaderc.shaderc_fragment_shader, name, entry, options);
+		long result = Shaderc.shaderc_compile_into_spv(compiler, src, stage, name, entry, options);
 		try {
 			assertEquals(
 				Shaderc.shaderc_compilation_status_success, Shaderc.shaderc_result_get_compilation_status(result),

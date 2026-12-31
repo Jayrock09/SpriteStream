@@ -175,6 +175,10 @@ public final class ShaderPatch {
 	// ---------------------------------------------------------------- Sodium (no shader pack)
 
 	public static String patchSodiumFragment(final String source) {
+		return patchSodiumFragment(source, false);
+	}
+
+	public static String patchSodiumFragment(final String source, boolean tiled) {
 		if (source.contains("ss_resolve(")) {
 			return source;
 		}
@@ -184,13 +188,11 @@ public final class ShaderPatch {
 			SpriteStreamMod.LOGGER.error("[SpriteStream] Sodium terrain shader layout not recognised; high-res streaming will not show");
 			return source;
 		}
-		String sampled = source.substring(0, matcher.start())
-			+ "vec4 color = ss_apply(" + matcher.group(1) + ", v_TexCoord);"
+		String sampled = tiled ? MeshShader.fragment(source) : source.substring(0, matcher.start())
+			+ "vec4 color = ss_apply(" + matcher.group(1) + ", v_TexCoord, dFdx(v_TexCoord), dFdy(v_TexCoord));"
 			+ source.substring(matcher.end());
 		String library = "\nuniform sampler2D ss_IdMap;\nuniform sampler2D ss_Table;\nuniform sampler2D ss_Color;\n" + COMMON + """
-			vec4 ss_apply(vec4 baseColor, vec2 uv) {
-			    vec2 dx = dFdx(uv);
-			    vec2 dy = dFdy(uv);
+			vec4 ss_apply(vec4 baseColor, vec2 uv, vec2 dx, vec2 dy) {
 			    vec2 puv; vec2 pdx; vec2 pdy; float lod; float fade;
 			    if (!ss_resolve(0, uv, dx, dy, -1.0, puv, pdx, pdy, lod, fade)) return baseColor;
 			    vec4 detail = ss_nearest(0, lod) ? ss_point(ss_Color, puv) : textureGrad(ss_Color, puv, pdx, pdy);

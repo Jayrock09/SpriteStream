@@ -12,6 +12,40 @@ import org.lwjgl.util.shaderc.Shaderc;
 
 /** Rewriting of shader-pack terrain fragment shaders, modelled on Bliss and Alpha Piscium. */
 class ShaderPatchTest {
+	@Test
+	void meshRequiresMatchingPipelineAndDestinationEvenForStretch() {
+		for (var mode : SpriteStreamConfig.MeshMode.values()) {
+			for (var target : MeshShader.Format.values()) for (var pipeline : MeshShader.Format.values()) {
+				boolean enabled = mode != SpriteStreamConfig.MeshMode.OFF && target == pipeline && target != MeshShader.Format.UNKNOWN;
+				assertEquals(enabled, MeshShader.canMerge(mode, target, pipeline, true));
+				assertEquals(enabled && (target == MeshShader.Format.IRIS || mode == SpriteStreamConfig.MeshMode.STRETCH),
+					MeshShader.canMerge(mode, target, pipeline, false));
+			}
+		}
+	}
+
+	@Test
+	void tiledSodiumStagesAgreeAndUseContinuousGradients() throws java.io.IOException {
+		var loader = getClass().getClassLoader();
+		String path = "assets/sodium/shaders/blocks/block_layer_opaque.";
+		try (var vs = loader.getResourceAsStream(path + "vsh"); var fs = loader.getResourceAsStream(path + "fsh")) {
+			Assumptions.assumeTrue(vs != null && fs != null, "Sodium not on the test classpath");
+			String vertex = new String(vs.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+			String fragment = new String(fs.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+			assertTrue(MeshShader.compatible(vertex, fragment));
+			assertFalse(MeshShader.compatible(vertex, fragment.replace("sampleRGSS", "custom")));
+			assertFalse(MeshShader.compatible(vertex.replace("_vert_init();", ""), fragment));
+			assertTrue(MeshShader.vertex(vertex).contains("flat out vec4 ss_Tile"));
+			String out = ShaderPatch.patchSodiumFragment(fragment, true);
+			assertTrue(out.contains("flat in vec4 ss_Tile"));
+			assertTrue(out.contains("fract(v_TexCoord)"));
+			assertTrue(out.contains("dFdx(v_TexCoord) * ss_span"));
+			assertTrue(out.contains("ss_uv, ss_dx, ss_dy);"));
+			assertEquals(out, ShaderPatch.patchSodiumFragment(out, true));
+			assertFalse(ShaderPatch.patchSodiumFragment(fragment).contains("ss_Tile"));
+		}
+	}
+
 	/** Bliss-style: a helper that takes the atlas as a parameter, plus direct and nested reads. */
 	private static final String PACK = """
 		#version 460 core
